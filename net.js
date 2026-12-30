@@ -1,7 +1,7 @@
 // Liaison entre téléphones. L'hôte calcule la partie ; si l'hôte disparaît, un autre téléphone prend le relais.
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const Net={clis:[],room:'',pid:'',online:false,lastHost:0,seen:{},ids:new Set(),onState(){},onAction(){},onHello(){},onEmote(){},onLink(){}};
-const T=x=>'latraque-mb/v4/'+Net.room+'/'+x;
+const T=x=>'latraque-mb/v6/'+Net.room+'/'+x;
 Net.send=(k,o,retain=false)=>{const m=JSON.stringify(o);Net.clis.forEach(c=>c.connected&&c.publish(T(k),m,{qos:1,retain}))};
 Net.open=(room,pid)=>{
   Net.close();Net.room=room;Net.pid=pid;Net.lastHost=Date.now();

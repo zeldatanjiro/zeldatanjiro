@@ -1,9 +1,9 @@
 // Tout le dessin : la ville (fond précalculé), les personnages, les effets.
 const COL={V:['#e8455f','#8b5cf0','#1fa971','#f08a24','#d94fb0','#12a5b8'],stone:['#e2cfa4','#8fa5b8'],roof:['#b9533a','#a34530','#c66a45'],ink:'#1b1530',lamp:'#ffd27a'};
-const RIVER=[[720,40],[610,170],[485,275],[425,345],[362,402],[312,378],[301,310],[292,245],[240,192],[165,187],[108,215],[92,280],[102,350],[146,412],[206,446],[172,492],[100,535],[40,585],[-70,602],[-175,590],[-330,650]];
-N.forEach(p=>p[2]=Math.round(p[2]*.86));RIVER.forEach(p=>p[1]*=.86); // carte légèrement aplatie : elle remplit mieux l'écran d'un téléphone
-const BOUNDS={1:[-150,-120,720,780],2:[-240,-160,900,860],3:[-390,-250,1160,920]}; // surface dessinée
-const FIT={1:[8,2,396,520],2:[-95,-72,620,668],3:[-245,-168,870,765]}; // zone de jeu à montrer en entier
+// tracé réel du Doubs, d'amont en aval
+const RIVER=(()=>{const p=[[1500,310],[1350,300],[1180,290],[1090,285],[1030,330],[995,400],[1060,420],[1125,460],[1110,520],[1030,600],[960,690],[918,760],[895,800],[877,851],[855,886],[822,921],[787,948],[747,961],[707,956],[677,936],[657,906],[645,871],[630,826],[612,781],[595,748],[572,728],[547,716],[520,715],[495,724],[467,756],[442,788],[430,816],[428,846],[432,876],[447,893],[482,897],[522,898],[547,906],[570,926],[587,949],[592,976],[582,1006],[568,1030],[547,1049],[497,1083],[397,1099],[337,1115],[267,1149],[227,1219],[187,1299],[137,1369],[-3,1375],[-143,1369],[-300,1420]],o=[];
+  p.forEach(([x,y],i)=>{if(i){const [a,b]=p[i-1],n=Math.ceil(Math.hypot(x-a,y-b)/45);for(let k=1;k<n;k++)o.push(warp(a+(x-a)*k/n,b+(y-b)*k/n))}o.push(warp(x,y))});return o})();
+const FIT={},BOUNDS={};[1,2,3].forEach(l=>{const m=map(l).ids,X=m.map(i=>N[i][1]),Y=m.map(i=>N[i][2]),x=Math.min(...X)-42,y=Math.min(...Y)-36,w=Math.max(...X)+46-x,h=Math.max(...Y)+32-y;FIT[l]=[x,y,w,h];BOUNDS[l]=[x-150,y-150,w+300,h+300]}); // zone à montrer, surface dessinée
 const line=(c,p)=>{c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))};
 function curve(c,p){c.beginPath();c.moveTo(...p[0]);for(let i=1;i<p.length-1;i++){const a=p[i],b=p[i+1];c.quadraticCurveTo(a[0],a[1],(a[0]+b[0])/2,(a[1]+b[1])/2)}c.lineTo(...p[p.length-1])}
 function segD(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)}
@@ -23,7 +23,7 @@ function house(c,l,x,y,w,h,R){ // façade + toit vus en biais
 function tree(c,x,y,s,R){c.fillStyle='rgba(10,20,30,.3)';c.beginPath();c.ellipse(x+2,y,s*.8,s*.3,0,0,7);c.fill();
   c.fillStyle=['#2f6b4a','#27593f','#3b7d52'][R()*3|0];c.beginPath();c.moveTo(x,y-s*2.3);c.lineTo(x+s*.85,y);c.lineTo(x-s*.85,y);c.fill();c.fillStyle='rgba(255,255,255,.09)';c.beginPath();c.moveTo(x,y-s*2.3);c.lineTo(x-s*.85,y);c.lineTo(x-s*.1,y);c.fill()}
 /* monuments : [lieu, type] */
-const MONU=[[0,'gare'],[2,'fort'],[3,'eglise2'],[5,'fort'],[11,'palais'],[12,'dome'],[15,'citadelle'],[20,'chapelle'],[27,'basilique'],[35,'tours'],[36,'centre'],[37,'dome'],[44,'chateau'],[46,'fort'],[25,'usine'],[24,'tours'],[17,'usine'],[14,'palais'],[45,'chapelle']];
+const MONU=[[0,'gare'],[2,'fort'],[3,'eglise2'],[5,'fort'],[11,'palais'],[12,'dome'],[15,'citadelle'],[19,'fort'],[20,'chapelle'],[27,'basilique'],[35,'tours'],[36,'centre'],[37,'dome'],[44,'chateau'],[46,'fort'],[25,'usine'],[24,'tours'],[17,'usine'],[14,'palais'],[45,'chapelle'],[38,'tours']];
 function monument(c,l,x,y,k){
   const st=COL.stone[0],s2='#c9b486',rf=COL.roof[0],bl='#8fa5b8',win=(a,b,w=2.6,h=4)=>{c.fillStyle='#4a4566';c.fillRect(a,b,w,h);l.fillStyle='#ffcf70';l.fillRect(a,b,w,h)};
   const box=(a,b,w,h,f=st)=>{c.fillStyle=f;c.fillRect(a,b-h,w,h);c.fillStyle='rgba(30,20,60,.2)';c.fillRect(a+w*.7,b-h,w*.3,h)};
@@ -53,26 +53,26 @@ function city(lv){ // fond : jour tombant ; lumières à part pour la nuit
   // quartiers pavés
   for(const i of m.ids){const [,x,y]=N[i],g=c.createRadialGradient(x,y,10,x,y,58);g.addColorStop(0,'rgba(206,186,150,.95)');g.addColorStop(.7,'rgba(196,176,146,.6)');g.addColorStop(1,'rgba(196,176,146,0)');c.fillStyle=g;c.fillRect(x-60,y-60,120,120)}
   c.lineJoin=c.lineCap='round';
-  curve(c,RIVER);c.strokeStyle='#d9c79c';c.lineWidth=33;c.stroke();c.strokeStyle='#35759c';c.lineWidth=27;c.stroke();c.strokeStyle='#4c97bd';c.lineWidth=17;c.stroke();
+  curve(c,RIVER);c.strokeStyle='#d9c79c';c.lineWidth=25;c.stroke();c.strokeStyle='#35759c';c.lineWidth=20;c.stroke();c.strokeStyle='#4c97bd';c.lineWidth=12;c.stroke();
   // rues et ponts
   const seg=m.edges.map(([a,b])=>[[N[a][1],N[a][2]],[N[b][1],N[b][2]]]);
   for(const s of seg){line(c,s);c.strokeStyle='#5c4c56';c.lineWidth=12;c.stroke()}
   for(const s of seg){line(c,s);c.strokeStyle='#efdfb8';c.lineWidth=8;c.stroke()}
   c.setLineDash([3,6]);for(const s of seg){line(c,s);c.strokeStyle='rgba(120,95,80,.5)';c.lineWidth=1;c.stroke()}c.setLineDash([]);
   const rd=(x,y)=>{let d=1e9;for(let i=1;i<RIVER.length;i++)d=Math.min(d,segD(x,y,RIVER[i-1],RIVER[i]));return d};
-  for(const [a,b] of seg){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;let s0=null,s1;for(let t=0;t<=L;t+=2)if(rd(a[0]+ux*t,a[1]+uy*t)<14){s0??=t;s1=t}
+  for(const [a,b] of seg){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;let s0=null,s1;for(let t=0;t<=L;t+=2)if(rd(a[0]+ux*t,a[1]+uy*t)<11){s0??=t;s1=t}
     if(s0!==null){c.strokeStyle='#8d7753';c.lineWidth=2.4;for(const k of [-6,6]){line(c,[[a[0]+ux*s0-uy*k,a[1]+uy*s0+ux*k],[a[0]+ux*s1-uy*k,a[1]+uy*s1+ux*k]]);c.stroke()}}}
   // tram
-  const tl=[[0,4],[4,9],[9,7],[7,3],[7,10],[10,18],[18,6],[6,29]].filter(e=>e.every(i=>N[i][3]<=lv));
+  const tl=[[0,1],[1,4],[4,9],[9,7],[7,10],[10,21],[1,29],[26,29],[21,28],[28,35],[35,38]].filter(e=>e.every(i=>N[i][3]<=lv));
   // maisons, arbres, monuments triés par profondeur
   const things=[],mon=MONU.filter(([i])=>N[i][3]<=lv).map(([i,k])=>({x:N[i][1]+(i===15?0:0),y:N[i][2]-(i===15?16:15),k,m:1}));
   things.push(...mon);
-  const free=(x,y,p)=>rd(x,y)>21+p&&seg.every(([a,b])=>segD(x,y,a,b)>10+p&&segD(x,y-8,a,b)>8)&&m.ids.every(i=>{const dx=x-N[i][1],dy=y-N[i][2];return Math.hypot(dx,dy)>22&&!(Math.abs(dx)<34&&dy>8&&dy<30)})&&mon.every(o=>Math.abs(x-o.x)>(o.k==='citadelle'?56:33)||Math.abs(y-o.y+4)>26);
+  const free=(x,y,p)=>rd(x,y)>16+p&&seg.every(([a,b])=>segD(x,y,a,b)>10+p&&segD(x,y-8,a,b)>8)&&m.ids.every(i=>{const dx=x-N[i][1],dy=y-N[i][2];return Math.hypot(dx,dy)>22&&!(Math.abs(dx)<34&&dy>8&&dy<30)})&&mon.every(o=>Math.abs(x-o.x)>(o.k==='citadelle'?56:33)||Math.abs(y-o.y+4)>26);
   const grid=new Map(),key=(x,y)=>Math.floor(x/16)+','+Math.floor(y/16);
   const clash=(x,y,d)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const o of grid.get(key(x+i*16,y+j*16))||[])if(Math.abs(o.x-x)<d&&Math.abs(o.y-y)<d*.8)return true;return false};
   for(let i=0;i<bw*bh/36;i++){
     const x=bx+R()*bw,y=by+R()*bh,near=Math.min(...m.ids.map(j=>Math.hypot(x-N[j][1],y-N[j][2])));
-    const wild=near>64||(Math.hypot(x-300,(y-413)*1.1)<75);
+    const wild=near>64||(Math.hypot(x-500,y-965)<62||Math.hypot(x-655,y-985)<55||Math.hypot(x-775,y-845)<70);
     if(wild&&R()<.55)continue;
     if(!free(x,y,wild?1:4)||clash(x,y,wild?10:14))continue;
     const o={x,y,h:!wild};things.push(o);const k=key(x,y);grid.has(k)?grid.get(k).push(o):grid.set(k,[o]);

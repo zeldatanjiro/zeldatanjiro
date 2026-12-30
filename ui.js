@@ -42,7 +42,7 @@ function home(){
   const n=nameIn(prof.name,'Ton prénom',v=>{prof.name=v;saveProf()}),c=el('input');c.placeholder='CODE';c.maxLength=5;c.autocapitalize='characters';c.autocomplete='off';c.setAttribute('aria-label','Code de la partie');
   page('',logo(),el('p','lead','Voleurs contre policiers dans Besançon, la nuit.'),el('div','spacer'),
     box('card',n,lookRow(()=>prof.look,v=>{prof.look=v;saveProf()}),btn('Créer une partie','go',()=>need(n)&&create()),box('row',c,btn('Rejoindre','',()=>{const k=c.value.trim().toUpperCase();if(!need(n))return;if(/^[A-Z]{5}$/.test(k))join(k);else{c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}}))),
-    box('row',btn('Contre l\'ordi','small',()=>{if(need(n))soloMenu()}),btn('Un seul téléphone','small',()=>localMenu()),btn('Objets','small',guide)));
+    box('row',btn('Contre l\'ordi','small',()=>{if(need(n))soloMenu()}),btn('Un seul téléphone','small',()=>localMenu()),btn('Objets','small',guide)),el('p','lead net','Carte d\'après OpenStreetMap'));
 }
 function soloMenu(){const go=n=>{const N2=['Léon','Rose','Max','Zoé','Sam'];startLocal([{name:prof.name,look:prof.look},...N2.slice(0,n-1).map((x,i)=>({name:x,look:(prof.look+i+1)%6,bot:true}))])};
   page('veil mid',box('card',el('h2','c','Contre l\'ordinateur'),el('p','mute c','Plus il y a de joueurs, plus Besançon est grande.'),btn('1 contre 1','go',()=>go(2)),btn('À 4 : 2 voleurs, 2 policiers','',()=>go(4)),btn('À 6 : 2 voleurs, 4 policiers','',()=>go(6)),btn('Retour','small',home)))}
@@ -132,7 +132,7 @@ function onState(){
   if(!spect&&mode==='net')me=w;
   feed();
 }
-function reset2(){queue=[];busy=false;aim=null;toks={};gone=[];passKey='';modal='';news.forEach(n=>n.remove());news=[];const f=(st.fx||[]);const first=st.r.turn===1&&st.r.phase==='V'&&!st.r.moved.some(Boolean)?st.fxN||0:0;if(first)seen.V=seen.P=first;cam.user=false;cam.lv=st.lvl;cam.jump=true}
+function reset2(){queue=[];busy=false;aim=null;toks={};gone=[];passKey='';modal='';bag.want=bag.now=0;news.forEach(n=>n.remove());news=[];const f=(st.fx||[]);const first=st.r.turn===1&&st.r.phase==='V'&&!st.r.moved.some(Boolean)?st.fxN||0:0;if(first)seen.V=seen.P=first;cam.user=false;cam.lv=st.lvl;cam.jump=true}
 const snap=()=>JSON.parse(JSON.stringify(st));
 function feed(){
   if(!spect){const role=st.r.role[me];(st.fx||[]).filter(f=>f.id>seen[role]).forEach(f=>{seen[role]=f.id;if(forMe(f,role))queue.push(f)})}
@@ -142,7 +142,7 @@ async function run(){
   if(busy||modal||!st||st.stage==='lobby')return;busy=true;const key=roundKey;
   while(queue.length&&key===roundKey&&mode){const f=queue.shift();try{await play(f)}catch(e){console.error(e)}}
   if(key!==roundKey||!mode||!st){busy=false;if(mode&&st&&st.stage!=='lobby')run();return}
-  busy=false;view=snap();gone=[];settle();
+  busy=false;view=snap();gone=[];bag.want=bagOf();settle();
 }
 function settle(){ // tout est animé : au joueur suivant
   if(mode==='local'&&st.stage==='play'){
@@ -163,7 +163,7 @@ const TR=f=>V(f.i)?'Un voleur':nm(f.i);
 async function play(f){
   const mine=f.i===me,r=st.r,p=f.n!=null?P2(f.n):null;
   if(f.t==='move'){const k=toks[f.i]||(toks[f.i]={n:f.a,x:P2(f.a)[0],y:P2(f.a)[1]}),a=P2(f.a),b=P2(f.b);if(!V(f.i)||mine)look(f.b);k.walk=1;k.tram=f.tram;k.face=b[0]<a[0]?-1:1;f.tram?snd.zip():snd.step();const d=f.tram?1000:620;await add(d,(c,q)=>{q=q*q*(3-2*q);k.x=a[0]+(b[0]-a[0])*q;k.y=a[1]+(b[1]-a[1])*q});k.x=b[0];k.y=b[1];k.n=f.b;k.walk=0;k.tram=0;return}
-  if(f.t==='vol'){look(f.n);gone.push(f.n);const own=V(me)&&!spect;own?snd.coin():snd.alarm();add(1100,(c,q)=>{for(let i=0;i<9;i++){const a=i*.7;coinBit(c,p[0]+Math.cos(a)*50*q,p[1]-20+Math.sin(a)*36*q+q*q*30,1-q)}if(!f.quiet)lampGlow(c,p[0],p[1],80,Math.sin(q*40)>0?'255,40,70':'70,130,255',.8*(1-q))});
+  if(f.t==='vol'){look(f.n);gone.push(f.n);const own=V(me)&&!spect;if(mine)bag.want+=f.v;own?snd.coin():snd.alarm();add(1100,(c,q)=>{for(let i=0;i<9;i++){const a=i*.7;coinBit(c,p[0]+Math.cos(a)*50*q,p[1]-20+Math.sin(a)*36*q+q*q*30,1-q)}if(!f.quiet)lampGlow(c,p[0],p[1],80,Math.sin(q*40)>0?'255,40,70':'70,130,255',.8*(1-q))});
     const what=(LOOTS[f.n]&&f.v<8?LOOTS[f.n][0]:'le contenu du fourgon');return own?say((mine?'+':nm(f.i)+' +')+f.v+' 000 €',(what[0].toUpperCase()+what.slice(1))+(f.quiet?'. L\'alarme n\'a pas sonné !':'. L\'alarme sonne, bouge vite !'),'gold',1700):say('Alarme !','On a volé '+what+' : '+place(f.n)+'.','red',2000)}
   if(f.t==='radar'){snd.radar();const h=Math.min(...f.heat.filter(x=>x>=0));snd.heat(h);view=snap();render();add(1200,(c,q)=>f.pos.forEach(n=>{for(const o of [0,.25])if(q>o)ping(c,...P2(n),(q-o)*170,'#8fd8ff',1-q)}));return V(me)?wait(1000):say(HEAT[h]+' !',['Un voleur est juste à côté.','Un voleur est à 2 lieux.','Un voleur est à 3 ou 4 lieux.','Le voleur le plus proche est à 5 lieux ou plus.'][h],h<2?'red':'blue',1700)}
   if(f.t==='aveugle'){snd.bad();return say('Radar brouillé',f.why==='fumee'?'Un fumigène cache les voleurs ce tour.':'L\'orage coupe le radar ce tour.','',1600)}
@@ -177,12 +177,14 @@ async function play(f){
   if(f.t==='perce'){look(f.n);snd.bad();add(800,(c,q)=>puff(c,...p,q,'#c9b8ff',12));return say(V(me)?'Leurre découvert':'C\'était un leurre !',place(f.n)+' est vide.','',1600)}
   if(f.t==='coince'){look(f.n);snd.bad();add(900,(c,q)=>trap(c,p[0],p[1],1.6,1));return say(mine?'Piégé !':nm(f.i)+' est piégé !','Bloqué pour le prochain tour.','red',1700)}
   if(f.t==='drone'){look(f.n);snd.zip();const z=[f.n,...map(st.lvl).adj[f.n]];await add(1300,(c,q)=>{droneArt(c,p[0]-120*(1-Math.min(1,q*2)),p[1]-54,performance.now()/1e3);if(q>.5)z.forEach(n=>ping(c,...P2(n),(q-.5)*50,'#8fd8ff',2-2*q))});const F=(f.found||[]).filter(n=>N[n]);return say(F.length?'Voleur repéré !':'Rien ici',F.length?'Il est à '+F.map(place).join(' et ')+'.':'Personne autour de '+place(f.n)+'.',F.length?'red':'blue',1800)}
-  if(f.t==='pris'){look(f.n);snd.alarm();const k=toks[f.v]||(toks[f.v]={});Object.assign(k,{n:f.n,x:p[0]+15,y:p[1],show:1,sad:1});add(1500,(c,q)=>{lampGlow(c,p[0],p[1],100,Math.sin(q*50)>0?'255,40,70':'70,130,255',.8*(1-q));puff(c,...p,q,'#fff',10)});return say(f.v===me&&!spect?'Attrapé !':nm(f.v)+' est attrapé !','Par '+nm(f.i)+', à '+place(f.n)+'.','blue',2300)}
+  if(f.t==='pris'){look(f.n);snd.alarm();const k=toks[f.v]||(toks[f.v]={});Object.assign(k,{n:f.n,x:p[0]+15,y:p[1],show:1,sad:1});if(f.v===me)bag.want=0;add(1500,(c,q)=>{lampGlow(c,p[0],p[1],100,Math.sin(q*50)>0?'255,40,70':'70,130,255',.8*(1-q));puff(c,...p,q,'#fff',10)});return say(f.v===me&&!spect?'Attrapé !':nm(f.v)+' est attrapé !','Par '+nm(f.i)+', à '+place(f.n)+'.','blue',2300)}
   if(f.t==='fuite'){look(f.n);snd.win();const k=toks[f.i];if(k)k.hide=1;add(2200,(c,q)=>{const t=performance.now()/1e3,x=q<.4?p[0]+260*(1-q/.4):p[0]-420*(q-.4),y=p[1]-62-(q>.4?(q-.4)*260:0);c.strokeStyle='#efdfb8';c.lineWidth=2;line(c,[[x,y],[x,y+34]]);c.stroke();if(q>.35){c.save();c.translate(x,y+62);c.scale(.75,.75);hero(c,'V',st.players[f.i].look,t);c.restore()}heli(c,x,y,t)});return say(mine?'Tu t\'es échappé !':nm(f.i)+' s\'échappe !','Avec '+f.v+' 000 €.','green',2500)}
-  if(f.t==='aube'){snd.win();return say('Le jour se lève','Les voleurs n\'ont pas fui à temps : ils perdent tout.','gold',2400)}
+  if(f.t==='aube'){snd.win();if(V(me)&&!st.r.out[me].startsWith('l'))bag.want=0;return say('Le jour se lève','Les voleurs n\'ont pas fui à temps : ils perdent tout.','gold',2400)}
 }
 const coinBit=(c,x,y,a)=>{c.globalAlpha=Math.max(0,a);c.fillStyle='#ffc93c';c.strokeStyle='#5d3a05';c.beginPath();c.arc(x,y,5,0,7);c.fill();c.lineWidth=1.2;c.stroke();c.globalAlpha=1};
 const money=k=>k?k+' 000 €':'0 €';
+const bag={want:0,now:0,shown:''},bagOf=()=>{const r=st.r,i=me;return !V(i)?st.players[i].score:r.out[i]==='pris'||r.out[i]==='aube'?0:r.carry[i]};
+function bagTick(dt){if(!G||!G.bag)return;const d=bag.want-bag.now;bag.now=Math.abs(d)<.02?bag.want:bag.now+Math.sign(d)*Math.min(Math.abs(d),dt*Math.max(3,Math.abs(d)*2.2));const t=Math.round(bag.now*1000/50)*50,s=t.toLocaleString('fr-FR')+' €';if(G.bag.textContent!==s){G.bag.textContent=s;if(d>0&&t%200===0)snd.tick()}G.bag.className='bag'+(d>.02?' up':d<-.02?' down':'')}
 const EMO=['😂','😱','😏','👋','🔥','🐢'];
 function emote(e,who){const d=el('div','emo',e);d.append(el('small','',who));d.style.left=12+Math.random()*60+'%';$.append(d);tone(700,.12,0,'sine',.1,1100);setTimeout(()=>d.remove(),2000)}
 
@@ -213,7 +215,7 @@ function roleCard(){
   page('veil mid',el('p','lead','Manche '+st.round+' sur '+st.rounds),box('card',box('duo',face(v?'V':'P',st.players[me].look,130,{},1)),el('h1','c','Tu es '+(v?'voleur':'policier')),mates.length?el('p','c mute','Avec '+mates.join(', ')):null,
     ...(v?[g(1,'Vole au moins 2 butins.'),g(2,'Fuis par une sortie verte. Plus tu voles, plus tu gagnes… si tu t\'échappes.'),g(3,'La police ne te voit pas. Reste loin d\'elle.')]:[g(1,'Le voleur est caché dans une des zones rouges.'),g(2,'Après ton déplacement, le radar dit s\'il est proche et réduit les zones.'),g(3,'Va sur sa case pour l\'attraper, avant '+st.r.max+' tours.')])),btn('Jouer','go',go));
 }
-function passCard(){page('veil mid',el('p','lead','Passe le téléphone à'),el('h1','logo',nm(me)),box('duo',face(st.r.role[me],st.players[me].look,150,{},1)),el('p','lead',V(me)?'Tu es voleur. Les autres ne regardent pas !':'Tu es policier.'),btn('C\'est moi','go',()=>{modal='';toks={};view=snap();feed()}))}
+function passCard(){page('veil mid',el('p','lead','Passe le téléphone à'),el('h1','logo',nm(me)),box('duo',face(st.r.role[me],st.players[me].look,150,{},1)),el('p','lead',V(me)?'Tu es voleur. Les autres ne regardent pas !':'Tu es policier.'),btn('C\'est moi','go',()=>{modal='';toks={};bag.want=bag.now=bagOf();view=snap();feed()}))}
 function recap(){
   closeSheet();const r=st.r,order=st.players.map((_,i)=>i).sort((a,b)=>st.players[b].score-st.players[a].score),end=st.last,top=st.players[order[0]].score,win=order.filter(i=>st.players[i].score===top);
   const free=r.out.includes('libre'),all=r.role.filter(x=>x==='V').length>1;
@@ -229,7 +231,7 @@ function game(){
   const r=st.r,v=V(me),my=canPlay(st,me)&&!busy&&!pend,now=r.phase;
   // haut
   const ch=box('chrono',el('b'));G.ch=ch;const dawn=box('dawn',...Array.from({length:r.max},(_,i)=>el('i',i+1<r.turn?'x':i+1===r.turn?'now':'')));dawn.setAttribute('aria-label','Tour '+r.turn+' sur '+r.max);
-  G.hud.replaceChildren(box('top',el('div','role '+(v?'V':'P'),v?'Voleur':'Policier'),dawn,ch),box('squad',...st.players.map((p,i)=>box('sq '+(r.role[i]===now&&!r.out[i]&&!r.moved[i]&&st.stage==='play'?'on':'')+(r.out[i]?' off':''),st.players.length<5?face(r.role[i],p.look,32):null,box('',el('b','',i===me?'Toi':p.name),el('span','',p.score+(v&&V(i)&&r.carry[i]?' +'+r.carry[i]:'')+'k'))))));
+  G.hud.replaceChildren(box('top',el('div','role '+(v?'V':'P'),v?'Voleur':'Policier'),G.bag=el('div','bag'),dawn,ch),box('squad',...st.players.map((p,i)=>box('sq '+(r.role[i]===now&&!r.out[i]&&!r.moved[i]&&st.stage==='play'?'on':'')+(r.out[i]?' off':''),st.players.length<5?face(r.role[i],p.look,32):null,box('',el('b','',i===me?'Toi':p.name),el('span','',money(p.score+(v&&V(i)&&!r.out[i]?r.carry[i]:0))))))));
   // bas
   const D=G.dock,ask=(a,b)=>box('ask',el('h2','',a),el('p','',b)),kids=[];
   if(st.stage==='recap'){kids.push(ask('Manche terminée',''))}
@@ -240,7 +242,7 @@ function game(){
     const near=r.got[me]>=NEED,b=r.bel[me];
     if(v)kids.push(ask(r.bars.length&&!moves(st,me).length?'Tu es bloqué ici':near?'Fuis par une sortie verte !':r.got[me]?'Vole encore 1 butin':'Vole 2 butins',(near?'Tu portes '+r.carry[me]+' 000 €. ':'')+(r.spoof[me]?'Ton leurre trompe la police.':b.length===1?'Attention, la police sait où tu étais.':b.length<=4?'La police hésite entre '+b.length+' lieux.':'La police est perdue.')));
     else{const z=new Set(team(r,'V').flatMap(i=>r.bel[i])).size;kids.push(ask(r.steps[me]>1?'Avance de '+r.steps[me]+' lieux':r.used[me]&&r.steps[me]===1&&r.pos[me]!==view?.r.pos[me]?'Encore 1 lieu':'Avance d\'un lieu',team(r,'V').length>1?'Les 2 voleurs sont cachés dans les zones rouges et violettes.':z===1?'Le voleur est sans doute dans la zone rouge !':'Le voleur est dans une des '+z+' zones rouges.'))}
-    kids.push(box('items',...(v?['tram','leurre','piege','fumee']:['moto','barrage','drone']).map(itemBtn),itemStay()));
+    kids.push(box('items',...(v?['tram','leurre','piege','fumee']:['moto','barrage','drone']).filter(k=>k in r.inv[me]).map(itemBtn),itemStay()));
   }else{
     const out=r.out[me],who=st.players.filter((_,i)=>r.role[i]===now&&!r.out[i]&&!r.moved[i]).map(p=>p.name);
     kids.push(ask(busy?'…':pend?'Envoi…':out?(out==='libre'?'Tu t\'es échappé':'Tu es attrapé'):now==='V'?'Les voleurs se déplacent':'La police cherche',busy||pend?'':who.length?'On attend '+who.join(', ')+'.':r.stun[me]?'Tu es bloqué par un piège.':''));
@@ -248,7 +250,7 @@ function game(){
   }
   D.replaceChildren(...kids);tickClock();
 }
-function tickClock(){if(!G||!G.ch||!st||!st.r)return;const s=Math.max(0,Math.min(20,Math.ceil((deadline-Date.now())/1000))),b=G.ch.firstChild;if(b.textContent!==String(s)){b.textContent=s;const hot=s<=5&&canPlay(st,me)&&!modal;G.ch.classList.toggle('hot',hot);G.ch.style.setProperty('--p',s*5+'%');if(hot&&s)snd.tick()}}
+function tickClock(){if(!G||!G.ch||!st||!st.r)return;const s=Math.max(0,Math.min(PHASE_MS/1000,Math.ceil((deadline-Date.now())/1000))),b=G.ch.firstChild;if(b.textContent!==String(s)){b.textContent=s;const hot=s<=5&&canPlay(st,me)&&!modal;G.ch.classList.toggle('hot',hot);G.ch.style.setProperty('--p',s*1e5/PHASE_MS+'%');if(hot&&s)snd.tick()}}
 function itemBtn(k){
   const r=st.r,ok=itemReady(st,me,k),b=el('button','it '+(ok?'':'no'));b.append(icon(k),el('span','',ITEMS[k][0]),el('span','n',r.inv[me][k]));
   b.setAttribute('aria-label',ITEMS[k][0]+', reste '+r.inv[me][k]);b.onclick=()=>{snd.tap();ok&&prof.skip[k]?use(k):fiche(k)};
@@ -275,16 +277,16 @@ function tapNode(n){
   aim.first!=null?doAct({t:'item',k:'leurre',sub:'double',a:aim.first,b:n}):doAct({t:'item',k:aim.k,sub:aim.sub,a:n});
 }
 /* ---- caméra et carte ---- */
-const cam={x:200,y:290,z:.8,lv:1,user:false,jump:true};let W=0,H=0,dpr=1;
+const cam={x:540,y:800,z:.8,lv:1,user:false,jump:true};let W=0,H=0,dpr=1;
 function size(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr}addEventListener('resize',size);size();
 const frame=()=>{const top=G?G.hud.offsetHeight-22:0,bot=G?G.dock.offsetHeight:0;return {top,h:Math.max(120,H-top-bot)}};
 function aimCam(dt){
   const [bx,by,bw,bh]=BOUNDS[cam.lv]||BOUNDS[1],f=frame(),[ax,ay,aw,ah]=FIT[cam.lv]||FIT[1],fit=Math.min(W/aw,f.h/ah);cam.min=Math.min(fit,1)*.95;let x,y,z;
-  if(!G){const t=performance.now()/9000;x=200+Math.sin(t)*70;y=220+Math.cos(t*.8)*60;z=Math.max(W/380,H/600)}
+  if(!G){const t=performance.now()/9000;x=540+Math.sin(t)*70;y=800+Math.cos(t*.8)*60;z=Math.max(W/380,H/600)}
   else if(cam.user)return clampCam();
   else if(cam.focus&&cam.focus.until>performance.now()){({x,y}=cam.focus);z=Math.max(fit,W/360)}
   else if(cam.lv===1||cam.whole||aim&&['drone','leurre'].includes(aim.k)){x=ax+aw/2;y=ay+ah/2;z=fit}
-  else{const k=toks[me],p=k&&k.x!=null?[k.x,k.y]:st&&st.r?P2(st.r.pos[me]):[200,290];x=p[0];y=p[1];z=Math.max(fit,W/330)}
+  else{const k=toks[me],p=k&&k.x!=null?[k.x,k.y]:st&&st.r?P2(st.r.pos[me]):[540,800];x=p[0];y=p[1];z=Math.max(fit,W/330)}
   const e=cam.jump?1:1-Math.exp(-dt*4.5);cam.jump=false;cam.x+=(x-cam.x)*e;cam.y+=(y-cam.y)*e;cam.z+=(z-cam.z)*e;
 }
 function clampCam(){const [bx,by,bw,bh]=BOUNDS[cam.lv];cam.z=Math.max(cam.min||.3,Math.min(2.4,cam.z));cam.x=Math.max(bx+40,Math.min(bx+bw-40,cam.x));cam.y=Math.max(by+40,Math.min(by+bh-40,cam.y))}
@@ -303,7 +305,7 @@ let tp=performance.now(),dawnK=0;
 function draw(now){
   requestAnimationFrame(draw);const dt=Math.min(.1,(now-tp)/1000),t=now/1000;tp=now;
   for(let i=live.length;i--;){const o=live[i];if(!o.k.isConnected){if(o.on||now-(o.b=o.b||now)>4000)live.splice(i,1)}else{o.on=1;o.go(t)}}
-  aimCam(dt);const c=cx,f=frame(),bg=city(cam.lv),[bx,by,bw,bh]=bg.b;
+  bagTick(dt);aimCam(dt);const c=cx,f=frame(),bg=city(cam.lv),[bx,by,bw,bh]=bg.b;
   c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#26304f';c.fillRect(0,0,W,H);
   c.translate(W/2,f.top+f.h/2);c.scale(cam.z,cam.z);c.translate(-cam.x,-cam.y);
   c.drawImage(bg.bg,bx,by,bw,bh);

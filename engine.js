@@ -1,16 +1,21 @@
 // Règles du jeu : aucun affichage ici. Tourne sur le téléphone de l'hôte (et dans les tests).
+// Positions relevées sur OpenStreetMap (© contributeurs OpenStreetMap), puis rapprochées du centre par warp().
 // [nom, x, y, niveau de carte à partir duquel le lieu existe]
-const N=[['Gare Viotte',170,55,1],['Les Chaprais',285,65,1],['Fort Griffon',62,158,1],['Battant',152,138,1],['Parc Micaud',250,142,1],['Bregille',352,232,1],['Le Canot',48,245,1],['Révolution',165,243,1],['Grande Rue',214,284,1],['Saint-Pierre',240,232,1],['Chamars',138,320,1],['Granvelle',206,340,1],['Saint-Jean',250,384,1],['Rivotte',268,318,1],['Préfecture',164,382,1],['Citadelle',288,446,1],['Tarragnoz',232,496,1],['Prés-de-Vaux',356,330,1],['La Butte',42,335,1],['Velotte',165,556,1],['Chapelle des Buis',338,530,1],['Casamène',62,448,1],['Les Cras',368,135,1],
-['Saint-Claude',150,-45,2],['Montrapon',35,30,2],['Palente',415,20,2],['Les Orchamps',505,95,2],['Saint-Ferjeux',-75,335,2],['Rosemont',-60,445,2],['Brûlard',-55,225,2],['La Malcombe',-25,545,2],['Fontaine-Écu',258,-50,2],['Clairs-Soleils',455,190,2],['Morre',458,465,2],['Beure',100,650,2],
-['Planoise',-190,500,3],['Châteaufarine',-225,395,3],['La Bouloie',-170,115,3],['Témis',-205,250,3],['Montboucons',-90,20,3],['Valentin',10,-150,3],['Chailluz',335,-160,3],['Chalezeule',600,5,3],['Thise',490,-95,3],['Montfaucon',570,390,3],['Saône',530,570,3],['Fontain',270,650,3],['Avanne',-130,650,3],['Tilleroyes',-140,-95,3]];
-const EDGES='0-1 0-3 0-2 0-4 1-4 1-22 22-5 4-5 3-4 2-3 2-6 3-7 4-9 3-6 6-10 6-18 18-10 18-21 21-16 21-19 16-19 14-16 15-16 12-15 15-20 13-15 12-13 11-12 12-14 10-14 11-14 7-10 10-11 8-11 7-8 8-9 8-13 7-9 9-13 5-13 5-17 17-20 19-20 0-23 23-24 23-31 1-31 25-31 2-24 24-29 6-29 27-29 18-27 27-28 21-28 28-30 21-30 1-25 25-26 26-32 5-32 22-32 22-25 20-33 17-33 19-34 30-34 35-36 28-35 35-47 36-38 27-36 37-38 29-38 37-39 24-39 39-48 40-48 23-40 31-41 41-43 25-43 42-43 26-42 33-44 32-44 33-45 44-45 34-46 20-46 45-46 30-47 34-47 37-48 40-41'.split(' ').map(e=>e.split('-').map(Number));
-const TRAM=[0,3,4,7,10,29,25,35,42];
-const EXITS={1:[0,20,19],2:[0,33,30,26],3:[0,45,42,48,47]};
+const N=[['Gare Viotte',485,641,1],['Les Chaprais',586,652,1],['Fort Griffon',420,700,1],['Battant',456,737,1],['Parc Micaud',577,702,1],['Bregille',668,762,1],['Le Canot',394,850,1],['Révolution',504,756,1],['Grande Rue',513,800,1],['République',551,749,1],['Chamars',450,847,1],['Granvelle',532,840,1],['Saint-Jean',582,848,1],['Rivotte',627,866,1],['Préfecture',492,874,1],['Citadelle',633,926,1],['Tarragnoz',587,900,1],['Prés-de-Vaux',750,935,1],['La Butte',368,798,1],['Chaudanne',500,950,1],['Chapelle des Buis',657,1031,1],['La Grette',378,911,1],['La Mouillère',620,726,1],
+['Saint-Claude',430,481,2],['Montrapon',340,651,2],['Palente',777,338,2],['Les Orchamps',717,420,2],['Saint-Ferjeux',144,891,2],['Rosemont',207,950,2],['Les Vaîtes',692,545,2],['Velotte',435,1052,2],['Les Cras',610,488,2],['Clairs-Soleils',843,592,2],['Morre',949,983,2],['Beure',305,1248,2],
+['Planoise',-64,1042,3],['Châteaufarine',-207,1085,3],['La Bouloie',148,626,3],['Hauts-du-Chazal',-190,950,3],['Montboucons',149,467,3],['École-Valentin',69,257,3],['Chailluz',640,120,3],['Chalezeule',1048,441,3],['Thise',1085,73,3],['Montfaucon',1101,827,3],['Saône',1485,983,3],['Fontain',529,1399,3],['Avanne',-127,1345,3],['Tilleroyes',-5,771,3]];
+const warp=(x,y)=>{const dx=x-540,dy=y-800,r=Math.hypot(dx,dy),R=235,a=130;if(r<=R)return [x,y];const k=(R+a*Math.log(1+(r-R)/a))/r;return [540+dx*k,800+dy*k]}; // le centre est à l'échelle, les quartiers gardent leur direction mais se rapprochent
+N.forEach(p=>{[p[1],p[2]]=warp(p[1],p[2]).map(Math.round)});
+[[25,13,-10],[26,-9,7],[36,-13,8],[38,-6,-4]].forEach(([i,x,y])=>{N[i][1]+=x;N[i][2]+=y}); // quelques voisins très proches, écartés pour rester faciles à toucher
+const EDGES='0-1 0-2 0-3 0-4 1-4 1-22 2-3 2-18 3-7 3-6 4-9 4-22 5-22 5-13 5-17 7-9 7-8 8-9 8-11 8-10 7-10 6-10 10-14 11-14 11-12 12-13 9-13 12-15 13-15 15-16 14-16 12-16 16-19 19-21 6-21 6-18 10-21 18-21 15-20 16-20 17-20 13-17 0-23 23-24 0-24 2-24 18-24 24-27 27-28 21-28 28-30 19-30 30-34 21-30 20-34 20-33 17-33 32-33 5-32 29-32 1-29 29-31 26-29 25-26 25-32 23-31 26-31 0-31 20-30 18-27 22-29 35-36 36-38 35-38 38-48 37-48 37-39 39-40 24-37 23-39 40-41 23-40 41-43 25-41 42-43 25-42 32-42 42-44 33-44 44-45 33-45 33-46 34-46 20-46 34-47 35-47 36-47 28-35 27-35 27-48'.split(' ').map(e=>e.split('-').map(Number));
+const TRAM=[0,3,4,7,10,21,26,29,35,38];
+const EXITS={1:[0,20,21],2:[0,33,34,28],3:[0,45,47,43,40]};
 // lieu : [butin, valeur en milliers d'euros]
-const LOOTS={15:['le plan de Vauban',5],11:['la montre Leroy 01',5],12:['le trésor de la cathédrale',4],5:['les archives du fort',3],2:['le canon de Vauban',3],17:['les soies de la Rodia',3],14:['les dossiers de la préfecture',2],22:['le coffre des Cras',2],21:['la caisse du port',2],18:['le tableau volé',3],
-27:['la relique de la basilique',4],25:['la montre Lip',5],23:['la bague de Saint-Claude',3],28:['le vin de Rosemont',2],32:['le diamant de Clairs-Soleils',4],34:['le magot de Beure',3],
-37:['la lunette de l\'Observatoire',4],41:['le cerf d\'or de Chailluz',4],44:['le trésor du château',5],36:['la recette du centre commercial',3],46:['le coffre du fort de Fontain',4],38:['la puce de Témis',4],35:['la moto de collection',3]};
-const NEED=2,TURNS={1:10,2:12,3:14},LOOTN={1:6,2:8,3:10},PHASE_MS=20000;
+const LOOTS={15:['le plan de Vauban',5],11:['la montre Leroy 01',5],12:['le trésor de la cathédrale',4],5:['les archives du fort',3],2:['le canon de Vauban',3],17:['les soies de la Rodia',3],14:['les dossiers de la préfecture',2],22:['la caisse du casino',3],19:['le trésor de Chaudanne',4],18:['le tableau volé',2],1:['la bague des Chaprais',2],6:['la barque du Canot',2],0:['la valise oubliée de la gare',3],3:['la croix de la Madeleine',3],4:['la statue du parc',2],7:['un tableau du musée',5],8:['la vitrine du bijoutier',4],9:['la caisse du cinéma',2],10:['la recette du marché',2],13:['les bijoux de Rivotte',3],16:['la cave de Tarragnoz',2],20:['la cloche de la chapelle',3],21:['le coffre de la Grette',2],
+24:['la caisse de Montrapon',2],28:['le coffre de Rosemont',2],29:['le camion des Vaîtes',3],31:['le coffre des Cras',2],33:['le magot de Morre',3],34:['la villa de Beure',4],39:['la villa des Montboucons',4],40:['la recette de Valentin',3],42:['la péniche de Chalezeule',3],43:['l\'avion de Thise',5],45:['le coffre de Saône',3],47:['le moulin d\'Avanne',3],48:['le garage des Tilleroyes',2],
+27:['la relique de la basilique',4],25:['la montre Lip',5],23:['la bague de Saint-Claude',3],30:['le vin de Velotte',3],32:['le diamant de Clairs-Soleils',4],26:['le coffre des Orchamps',3],
+37:['la lunette de l\'Observatoire',4],41:['le cerf d\'or de Chailluz',4],44:['le trésor du château',5],36:['la recette du centre commercial',3],46:['le coffre du fort de Fontain',4],38:['le microscope de l\'hôpital',4],35:['la moto de collection',3]};
+const NEED=2,TURNS={1:10,2:12,3:14},LOOTN={1:6,2:8,3:10},PHASE_MS=30000;
 const BAND=d=>d<=1?0:d===2?1:d<=4?2:3,HEAT=['Brûlant','Chaud','Tiède','Froid'];
 const EVENTS={orage:['Orage','Le radar est en panne ce tour.'],cameras:['Caméras','La police vient de voir où sont les voleurs !'],fourgon:['Fourgon blindé','Un butin de 8 000 € vient d\'apparaître.'],tram:['Tram gratuit','D\'un arrêt T, tout le monde peut aller à un autre arrêt T.'],renforts:['Gyrophares','Les policiers peuvent avancer de 2 lieux ce tour.'],panne:['Panne de courant','Un vol ne déclenche pas l\'alarme ce tour.']};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
@@ -24,7 +29,7 @@ function map(l){
   return MAPS[l]={l,ids,edges,adj,dist,tram:TRAM.filter(i=>N[i][3]<=l),exits:EXITS[l]};
 }
 const level=n=>n<=2?1:n<=4?2:3,thievesFor=n=>n<=3?1:2,roundsFor=n=>n===2||n===4?2:3;
-const KIT={V:{tram:2,leurre:2,piege:1,fumee:1},V3:{tram:2,leurre:3,piege:2,fumee:2},P:{moto:2,barrage:2,drone:1},P3:{moto:1,barrage:1,drone:1}};
+const KIT={V:{tram:2,leurre:2,piege:1,fumee:1},V3:{tram:2,leurre:3,piege:2,fumee:2},P:{moto:2,barrage:2,drone:1},P3:{moto:1,barrage:1,drone:1},P6:{barrage:1,drone:1}};
 
 function newRound(st){
   const n=st.players.length,m=map(st.lvl),nt=thievesFor(n),r={},R=st.round-1;
@@ -32,13 +37,13 @@ function newRound(st){
   r.role=st.players.map((_,i)=>th.includes(i)?'V':'P');
   const cops=n===3?[7,10]:[7,15,4,18],spots=shuffle(Object.keys(LOOTS).map(Number).filter(i=>N[i][3]<=st.lvl&&!m.exits.includes(i)));
   r.pos=[];let c=0;r.role.forEach((x,i)=>{if(x==='P')r.pos[i]=cops[c++%4]});
-  const cp=r.pos.filter(x=>x!==undefined);
-  r.loot=spots.filter(i=>!cp.includes(i)).slice(0,LOOTN[st.lvl]).map(i=>({n:i,v:LOOTS[i][1]}));
-  r.seen=r.loot.map(o=>({...o}));
+  const cp=r.pos.filter(x=>x!==undefined),old=st.used||[];
+  r.loot=[...spots.filter(i=>!old.includes(i)),...spots.filter(i=>old.includes(i))].filter(i=>!cp.includes(i)).slice(0,LOOTN[st.lvl]).map(i=>({n:i,v:LOOTS[i][1]}));
+  r.seen=r.loot.map(o=>({...o}));st.used=r.loot.map(o=>o.n); // la manche suivante évite ces lieux
   let start=m.ids.filter(i=>cp.every(x=>m.dist[x][i]>=3)&&!m.exits.includes(i)&&!r.loot.some(o=>o.n===i));
   const s2=shuffle(start);th.forEach((i,j)=>r.pos[i]=s2[j%s2.length]);
   const each=f=>st.players.map((_,i)=>f(i));
-  Object.assign(r,{turn:1,max:TURNS[st.lvl],phase:'V',moved:each(()=>false),used:each(()=>false),steps:each(()=>1),inv:each(i=>({...KIT[r.role[i]==='V'?(n>2&&n!==4?'V3':'V'):n===3||n===6?'P3':'P']})),carry:each(()=>0),got:each(()=>0),out:each(()=>''),stun:each(()=>0),gain:each(()=>0),
+  Object.assign(r,{turn:1,max:TURNS[st.lvl],phase:'V',moved:each(()=>false),used:each(()=>false),steps:each(()=>1),inv:each(i=>({...KIT[r.role[i]==='V'?(n>2&&n!==4?'V3':'V'):n===3?'P3':n===6?'P6':'P']})),carry:each(()=>0),got:each(()=>0),out:each(()=>''),stun:each(()=>0),gain:each(()=>0),
     bel:each(i=>r.role[i]==='V'?start:[]),spoof:each(()=>null),smoke:false,traps:[],bars:[],heat:each(()=>-1),ev:'',evs:shuffle(Object.keys(EVENTS)).slice(0,Math.floor(TURNS[st.lvl]/3)),sum:''});
   st.r=r;st.stage='play';st.phaseN=(st.phaseN||0)+1;
 }
