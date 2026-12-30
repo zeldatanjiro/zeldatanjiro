@@ -37,12 +37,13 @@ function lookRow(get,set){const w=box('');w.style.cssText='display:flex;flex-dir
 function nameIn(v,ph,set){const i=el('input');i.value=v;i.placeholder=ph;i.maxLength=12;i.autocomplete='off';i.setAttribute('aria-label',ph);i.oninput=()=>set(clean(i.value));return i}
 const need=i=>{if(clean(i.value))return true;i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();return false};
 function logo(){const h=el('h1','logo');h.append('LA ',el('span','','TRAQUE'));return h}
+let fromHub=false;try{fromHub=sessionStorage.getItem('planque')==='1'}catch(e){}
 function home(){
   mode=null;st=view=null;me=0;cam.lv=1;
   const n=nameIn(prof.name,'Ton prénom',v=>{prof.name=v;saveProf()}),c=el('input');c.placeholder='CODE';c.maxLength=5;c.autocapitalize='characters';c.autocomplete='off';c.setAttribute('aria-label','Code de la partie');
   page('',logo(),el('p','lead','Voleurs contre policiers dans Besançon, la nuit.'),el('div','spacer'),
     box('card',n,lookRow(()=>prof.look,v=>{prof.look=v;saveProf()}),btn('Créer une partie','go',()=>need(n)&&create()),box('row',c,btn('Rejoindre','',()=>{const k=c.value.trim().toUpperCase();if(!need(n))return;if(/^[A-Z]{5}$/.test(k))join(k);else{c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}}))),
-    box('row',btn('Contre l\'ordi','small',()=>{if(need(n))soloMenu()}),btn('Un seul téléphone','small',()=>localMenu()),btn('Objets','small',guide)),el('p','lead net','Carte d\'après OpenStreetMap'));
+    box('row',btn('Contre l\'ordi','small',()=>{if(need(n))soloMenu()}),btn('Un seul téléphone','small',()=>localMenu()),btn('Objets','small',guide)),fromHub?btn('Retour à La Planque','small',()=>location.href='planque/'):null,el('p','lead net','Carte d\'après OpenStreetMap'));
 }
 function soloMenu(){const go=n=>{const N2=['Léon','Rose','Max','Zoé','Sam'];startLocal([{name:prof.name,look:prof.look},...N2.slice(0,n-1).map((x,i)=>({name:x,look:(prof.look+i+1)%6,bot:true}))])};
   page('veil mid',box('card',el('h2','c','Contre l\'ordinateur'),el('p','mute c','Plus il y a de joueurs, plus Besançon est grande.'),btn('1 contre 1','go',()=>go(2)),btn('À 4 : 2 voleurs, 2 policiers','',()=>go(4)),btn('À 6 : 2 voleurs, 4 policiers','',()=>go(6)),btn('Retour','small',home)))}
