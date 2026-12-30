@@ -1,5 +1,5 @@
-@font-face{font-family:Lilita;src:url(lilita.woff2) format('woff2');font-display:swap}
-@font-face{font-family:Nunito;src:url(nunito.woff2) format('woff2');font-weight:200 1000;font-display:swap}
+@font-face{font-family:Lilita;src:url(../lilita.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Nunito;src:url(../nunito.woff2) format('woff2');font-weight:200 1000;font-display:swap}
 :root{--ink:#1b1530;--paper:#fff6e0;--paper2:#f2e2ba;--night:#1b1f45;--red:#e8455f;--blue:#2d5bd0;--gold:#ffc93c;--green:#12b76a;--mute:#6b6078}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--night);color:var(--ink);font:700 16px/1.35 Nunito,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}

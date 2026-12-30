@@ -18,6 +18,9 @@ const face=(p,h=60,walk=0)=>canvas(h*.86,h,(c,t)=>{const s=h/60;c.translate(h*.4
 function page(cls,...k){H=null;screen='';$.replaceChildren(box('page '+cls,...k));return $.firstChild}
 const goals=(...L)=>L.map((x,i)=>box('goal',el('i','',i+1),el('span','',x)));
 const thumb=f=>canvas(360,116,f,'width:100%');
+const TH={terr:(c,t)=>{c.fillStyle='#ff9a6b';c.fillRect(0,0,360,116);const G=[['#e8455f',0,170],['#3f7bf0',170,360]];const f=170+Math.sin(t*.8)*50;c.fillStyle=G[0][0];c.globalAlpha=.75;c.fillRect(0,0,f,116);c.fillStyle='#2f6fe8';c.fillRect(f,0,360,116);c.globalAlpha=1;c.fillStyle='#fff';c.fillRect(f-2,0,4,116);for(let i=0;i<4;i++){c.save();c.translate(f-26-i*34,100-(i%2)*14);c.scale(1.25,1.25);hero(c,'V',0,t+i,1,{hat:i%4});c.restore();c.save();c.translate(f+26+i*34,100-(i%2)*14);c.scale(-1.25,1.25);hero(c,'V',5,t+i*.7,1,{hat:(i+1)%4});c.restore()}},
+  traque:(c,t)=>{c.fillStyle='#232858';c.fillRect(0,0,360,116);c.fillStyle='#ffe08a';c.beginPath();c.arc(290,34,20,0,7);c.fill();c.fillStyle='#161a42';for(let i=0;i<9;i++)c.fillRect(i*42,46+(i*23%30),36,80);c.fillStyle='#ffc866';for(let i=0;i<18;i++)c.fillRect(8+i*20,60+(i*17%34),5,6);const x=(t*46)%480-60;for(const [d,r] of [[60,'V'],[0,'P']]){c.save();c.translate(x+d,106);c.scale(1.3,1.3);hero(c,r,0,t,1);c.restore()}}};
+const game=(t,p,th,f)=>{const b=el('button','jeu',null,()=>{snd.tap();f()});b.append(thumb(th),box('',el('h2','',t),el('p','',p)));return b};
 function home(){
   mode=null;st=null;
   const n=el('input');n.value=prof.name;n.placeholder='Ton prénom';n.maxLength=12;n.autocomplete='off';n.setAttribute('aria-label','Ton prénom');n.oninput=()=>{prof.name=clean(n.value);saveProf()};
@@ -25,11 +28,10 @@ function home(){
   const sw=(L,get,set,mk)=>{const w=box('sw',...L.map((x,i)=>{const b=el('button','',null,()=>{snd.tap();set(i);saveProf();[...w.children].forEach((z,j)=>z.classList.toggle('on',j===i))});mk(b,x,i);if(get()===i)b.classList.add('on');return b}));return w};
   const code=el('input');code.placeholder='CODE';code.maxLength=5;code.autocapitalize='characters';code.autocomplete='off';code.setAttribute('aria-label','Code du groupe');
   const h=el('h1','logo');h.append('LA ',el('span','','PLANQUE'));
-  const game=(t,p,th,f)=>{const b=el('button','jeu',null,()=>{snd.tap();f()});b.append(thumb(th),box('',el('h2','',t),el('p','',p)));return b};
   page('',h,box('card moi',face(()=>prof,118),box('',n,sw(COLS,()=>prof.look,i=>prof.look=i,(b,c,i)=>{const d=el('i');d.style.background=c;b.append(d);b.setAttribute('aria-label','Couleur '+(i+1))}),sw(HATS,()=>prof.hat,i=>prof.hat=i,(b,x,i)=>{b.setAttribute('aria-label',x);b.style.height='46px';b.append(canvas(40,38,(c,t)=>{c.translate(20,62);c.scale(1.05,1.05);hero(c,'V',prof.look,1,0,{hat:i})},'width:40px;height:38px;display:block;margin:auto'))}))),
     box('card',el('h2','','Jouer avec tes potes'),prof.room?btn('Retrouver mon groupe '+prof.room,'go',()=>need()&&join(prof.room)):null,btn('Créer un groupe',prof.room?'':'go',()=>need()&&create()),box('row',code,btn('Rejoindre','',()=>{const k=code.value.trim().toUpperCase();if(!need())return;if(/^[A-Z]{5}$/.test(k))join(k);else{code.classList.remove('shake');void code.offsetWidth;code.classList.add('shake')}}))),
-    game('Territoires','Guerre de gangs en direct dans Besançon. Touche pour t\'entraîner contre l\'ordi.',(c,t)=>{c.fillStyle='#ff9a6b';c.fillRect(0,0,360,116);const G=[['#e8455f',0,170],['#3f7bf0',170,360]];const f=170+Math.sin(t*.8)*50;c.fillStyle=G[0][0];c.globalAlpha=.75;c.fillRect(0,0,f,116);c.fillStyle='#2f6fe8';c.fillRect(f,0,360,116);c.globalAlpha=1;c.fillStyle='#fff';c.fillRect(f-2,0,4,116);for(let i=0;i<4;i++){c.save();c.translate(f-26-i*34,100-(i%2)*14);c.scale(1.25,1.25);hero(c,'V',0,t+i,1,{hat:i%4});c.restore();c.save();c.translate(f+26+i*34,100-(i%2)*14);c.scale(-1.25,1.25);hero(c,'V',5,t+i*.7,1,{hat:(i+1)%4});c.restore()}},()=>need()&&soloMenu()),
-    game('La Traque','Voleurs contre policiers, la nuit. Elle a son propre salon et son propre code.',(c,t)=>{c.fillStyle='#232858';c.fillRect(0,0,360,116);c.fillStyle='#ffe08a';c.beginPath();c.arc(290,34,20,0,7);c.fill();c.fillStyle='#161a42';for(let i=0;i<9;i++)c.fillRect(i*42,46+(i*23%30),36,80);c.fillStyle='#ffc866';for(let i=0;i<18;i++)c.fillRect(8+i*20,60+(i*17%34),5,6);const x=(t*46)%480-60;for(const [d,r] of [[60,'V'],[0,'P']]){c.save();c.translate(x+d,106);c.scale(1.3,1.3);hero(c,r,0,t,1);c.restore()}},()=>{try{sessionStorage.setItem('planque','1')}catch(e){}location.href='../'}),
+    game('Territoires','Guerre de gangs en direct, 3 minutes. Touche pour jouer seul contre l\'ordi.',TH.terr,()=>need()&&soloMenu()),
+    game('La Traque','Voleurs contre policiers, la nuit. Touche pour jouer contre l\'ordi ou à plusieurs sur un seul téléphone.',TH.traque,()=>{if(need())location.href='traque/'}),
     box('card',el('h2','','Bientôt : Braquage'),el('p','mute','Une équipe, un coffre, quatre rôles en même temps.')),el('p','lead mute','Carte d\'après OpenStreetMap'));
   document.querySelector('.lead.mute').style.color='#fff';
 }
@@ -64,11 +66,24 @@ Net.on={
   link(){if(mode==='net')render()},hello2(){beat();if(isHost())push()}};
 function changed(){colors(st.players);push();render()}
 function launch(){st.players=st.players.slice(0,4);st.g=newGame(st.players.length);st.stage='jeu';lastFx=0;fxs=[];bots=[];changed()}
+/* La Traque se joue avec le même groupe : tout le monde y part ensemble, puis revient ici */
+const sess=(k,v)=>{try{if(v===undefined)return JSON.parse(sessionStorage.getItem(k));v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+let leaving=false;
+function launchTraque(){st.stage='traque';st.ext=uid();delete st.g;changed()}
+function goTraque(){
+  if(leaving)return;leaving=true;const h=isHost(),room=Net.room+st.ext;
+  sess('salon',{id:st.ext,room,...(h?{players:st.players.map(p=>({id:p.id,name:p.name,look:p.cl+10*p.hat,bot:!!p.bot}))}:{})});
+  page('mid',box('card c',box('duo',face(prof,110,1)),el('h2','','La Traque commence…')));snd.siren();
+  if(h){push();setTimeout(push,250)}setTimeout(()=>{location.href='traque/'},h?700:350);
+}
+function backFromTraque(){ // premier hôte de retour : on rouvre le salon et on compte la victoire
+  const r=sess('resultat');if(r&&r.id===st.ext&&Array.isArray(r.win))st.players.forEach(p=>{if(r.win.includes(p.id))p.wins++});
+  st.stage='salon';delete st.ext;changed()}
 function act(a){if(st.stage!=='jeu')return;
   if(isHost()){if(order(st.g,me,a)){push();return true}return false}
   if(!order(st.g,me,a))return false;const n=++ordN;Net.send('a',{pid:prof.pid,id:uid(),a,n},false,1);pend.push({a,n,t:performance.now()});return true} // appliqué tout de suite ici, confirmé ensuite par l'hôte
 setInterval(()=>{const now=Date.now(),gap=now-lastTick;lastTick=now;if(mode!=='net')return;
-  if(gap>3500){Net.wake();beat();return}
+  if(leaving)return;if(gap>3500){Net.wake();beat();return}
   if(now%2000<250)beat();
   if(!st){if(Net.online&&now-joinAt>7000)render();return}
   if(isHost()&&now>sendAt)push();
@@ -78,12 +93,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='n
 /* salon, fin */
 function render(){
   if(!mode)return;
+  if(st&&st.stage==='traque'){if(sess('fait')!==st.ext&&st.players.some(p=>p.id===prof.pid))return goTraque();if(isHost())return backFromTraque();return waitBack()}
   if(!st||st.stage==='salon')return lobby();
   me=st.players.findIndex(p=>p.id===prof.pid);
   if(st.stage==='fin')return over();
   if(me<0)return page('mid',box('card c',el('h2','','Partie en cours'),el('p','','Tu entres dès la prochaine, dans moins de 3 minutes.'),btn('Quitter','',quit)));
   if(screen!=='jeu')arena();hud();
 }
+const waitBack=()=>page('mid',box('card c',box('duo',face(prof,96,1)),el('h2','','Le groupe revient de La Traque'),el('p','mute','Le salon rouvre dès que l\'hôte est de retour, ou dans une dizaine de secondes.'),btn('Quitter','small',quit)));
 function lobby(){
   const inn=st&&st.players.some(p=>p.id===prof.pid),lost=!st&&Net.online&&Date.now()-joinAt>7000;
   const kids=[el('p','lead',inn&&isHost()?'Donne ce code à tes potes':'Groupe'),el('div','code',Net.room)];
@@ -91,8 +108,7 @@ function lobby(){
   else{const n=st.players.length,top=Math.max(...st.players.map(p=>p.wins));
     kids.push(box('card',...st.players.map((p,i)=>{const r=box('pl',face(p,52),el('b','',p.name),p.bot?el('span','tag','ordi'):null,p.wins?el('span','tag',(p.wins===top?'★ ':'')+p.wins+(p.wins>1?' victoires':' victoire')):null);if(p.bot&&isHost()){const b=btn('Retirer','small',()=>{st.players.splice(i,1);changed()});b.style.width='auto';r.append(b)}return r}),
       isHost()&&n<4?btn('Ajouter un ordi','small',()=>{addBot();changed()}):null));
-    if(isHost()){const b=btn(n>1?'Lancer Territoires':'En attente d\'un pote…','go',launch);b.disabled=n<2;kids.push(b)}else kids.push(el('p','lead',(st.players.find(p=>p.id===st.host)||{name:'L\'hôte'}).name+' va lancer la partie'));
-    kids.push(box('card',el('h2','','Territoires'),...goals('Glisse d\'un de tes quartiers vers un autre pour attaquer.','Il faut être plus nombreux pour prendre un quartier.','Le plus de quartiers après 3 minutes gagne.')))}
+    if(isHost()){if(n<2)kids.push(el('p','lead','Il faut être au moins 2 pour lancer un jeu.'));else kids.push(el('h2','lead','Choisis le jeu'),game('Territoires','Guerre de gangs en direct. 3 minutes, tout le monde joue en même temps.',TH.terr,launch),game('La Traque','Voleurs contre policiers. Butins, leurres et pièges, avec un chrono de 30 secondes.',TH.traque,launchTraque))}else kids.push(el('p','lead',(st.players.find(p=>p.id===st.host)||{name:'L\'hôte'}).name+' choisit le jeu'))}
   kids.push(el('p','lead',Net.online?'':'Connexion au relais…'),btn('Quitter','small',quit));page('',...kids);
 }
 function over(){
@@ -207,4 +223,6 @@ function scene(t,now){
   if(prof.tuto<2&&G.t>0&&!drag){const a=loop.boss[me];if(a!=null&&G.own[a]===me){const b=M.adj[a].filter(n=>G.own[n]!==me).sort((x,y)=>G.n[x]-G.n[y])[0];if(b!=null){const q=(t*.6)%1,A=XY(a),E=XY(b),k=Math.min(1,q*1.4),x=A[0]+(E[0]-A[0])*k,y=A[1]+(E[1]-A[1])*k;c.globalAlpha=q>.8?(1-q)*5:1;line(c,[A,[x,y]]);c.strokeStyle='#fff';c.lineWidth=5;c.setLineDash([2,9]);c.lineCap='round';c.stroke();c.setLineDash([]);c.font='26px serif';c.fillStyle='#000';c.fillText('👆',x+3,y+26);c.globalAlpha=1}}}
 }
 Promise.all([document.fonts.load('20px Lilita'),document.fonts.load('800 12px Nunito')]).catch(()=>{});
-requestAnimationFrame(loop);home();
+requestAnimationFrame(loop);
+if(sess('retour')&&prof.room&&prof.name){sess('retour',null);join(prof.room)}else home();
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});

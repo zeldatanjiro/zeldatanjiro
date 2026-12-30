@@ -1,7 +1,10 @@
 const $=document.getElementById('ui'),cv=document.getElementById('map'),cx=cv.getContext('2d');
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 const sess=(k,v)=>{try{if(v===undefined)return JSON.parse(sessionStorage.getItem(k));v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
-const prof=Object.assign({name:'',look:0,names:[],skip:{},pid:uid()},store('traque4')||{}),saveProf=()=>store('traque4',prof);saveProf();
+const prof=Object.assign({name:'',look:0,names:[],skip:{},pid:uid()},store('traque4')||{}),saveProf=()=>store('traque4',prof);
+// Le perso et le groupe viennent de l'accueil de La Planque
+const hub=store('planque')||{},salon=sess('salon');if(hub.pid)Object.assign(prof,{pid:hub.pid,name:hub.name||'Toi',look:(hub.look||0)+10*(hub.hat||0)});saveProf();
+const goHub=()=>location.replace('../');
 const clean=n=>String(n||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,12);
 const el=(t,c,x,f)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;if(f)e.onclick=f;return e};
 const box=(c,...k)=>{const e=el('div',c);e.append(...k.filter(Boolean));return e};
@@ -37,21 +40,20 @@ function lookRow(get,set){const w=box('');w.style.cssText='display:flex;flex-dir
 function nameIn(v,ph,set){const i=el('input');i.value=v;i.placeholder=ph;i.maxLength=12;i.autocomplete='off';i.setAttribute('aria-label',ph);i.oninput=()=>set(clean(i.value));return i}
 const need=i=>{if(clean(i.value))return true;i.classList.remove('shake');void i.offsetWidth;i.classList.add('shake');i.focus();return false};
 function logo(){const h=el('h1','logo');h.append('LA ',el('span','','TRAQUE'));return h}
-let fromHub=false;try{fromHub=sessionStorage.getItem('planque')==='1'}catch(e){}
 function home(){
+  if(salon)return goHub();
   mode=null;st=view=null;me=0;cam.lv=1;
-  const n=nameIn(prof.name,'Ton prénom',v=>{prof.name=v;saveProf()}),c=el('input');c.placeholder='CODE';c.maxLength=5;c.autocapitalize='characters';c.autocomplete='off';c.setAttribute('aria-label','Code de la partie');
-  page('',logo(),el('p','lead','Voleurs contre policiers dans Besançon, la nuit.'),el('div','spacer'),
-    box('card',n,lookRow(()=>prof.look,v=>{prof.look=v;saveProf()}),btn('Créer une partie','go',()=>need(n)&&create()),box('row',c,btn('Rejoindre','',()=>{const k=c.value.trim().toUpperCase();if(!need(n))return;if(/^[A-Z]{5}$/.test(k))join(k);else{c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}}))),
-    box('row',btn('Contre l\'ordi','small',()=>{if(need(n))soloMenu()}),btn('Un seul téléphone','small',()=>localMenu()),btn('Objets','small',guide)),fromHub?btn('Retour à La Planque','small',()=>location.href='planque/'):null,el('p','lead net','Carte d\'après OpenStreetMap'));
+  page('mid',logo(),el('p','lead','Voleurs contre policiers dans Besançon, la nuit.'),
+    box('card',box('duo',face('V',()=>prof.look,96,{},1),face('P',()=>prof.look,96,{},1)),btn('Contre l\'ordi','go',soloMenu),btn('Un seul téléphone','',localMenu),btn('Les objets','',guide)),
+    el('p','lead','Pour jouer chacun sur son téléphone, passe par ton groupe.'),btn('Retour à l\'accueil','small',goHub));
 }
-function soloMenu(){const go=n=>{const N2=['Léon','Rose','Max','Zoé','Sam'];startLocal([{name:prof.name,look:prof.look},...N2.slice(0,n-1).map((x,i)=>({name:x,look:(prof.look+i+1)%6,bot:true}))])};
+function soloMenu(){const go=n=>{const N2=['Léon','Rose','Max','Zoé','Sam'];startLocal([{name:prof.name,look:prof.look},...N2.slice(0,n-1).map((x,i)=>({name:x,look:(prof.look+i+1)%6+10*(i%4),bot:true}))])};
   page('veil mid',box('card',el('h2','c','Contre l\'ordinateur'),el('p','mute c','Plus il y a de joueurs, plus Besançon est grande.'),btn('1 contre 1','go',()=>go(2)),btn('À 4 : 2 voleurs, 2 policiers','',()=>go(4)),btn('À 6 : 2 voleurs, 4 policiers','',()=>go(6)),btn('Retour','small',home)))}
 function localMenu(){
   const L=[prof.name,...prof.names];while(L.length<2)L.push('');const list=box('');list.style.cssText='display:flex;flex-direction:column;gap:8px';
   const paint=()=>{list.replaceChildren(...L.map((v,i)=>nameIn(v,'Joueur '+(i+1),x=>L[i]=x)));add.disabled=L.length>=6;less.disabled=L.length<=2;info.textContent=plan(L.length)};
   const info=el('p','mute c'),add=btn('+ Joueur','small',()=>{L.push('');paint()}),less=btn('− Joueur','small',()=>{L.pop();paint()});paint();
-  page('veil mid',box('card',el('h2','c','Un seul téléphone'),el('p','mute c','Vous vous le passez à chaque tour.'),list,box('row',less,add),info,btn('Jouer','go',()=>{if(![...list.children].every(need))return;prof.names=L.slice(1);saveProf();startLocal(L.map((x,i)=>({name:clean(x),look:(prof.look+i)%6})))}),btn('Retour','small',home)));
+  page('veil mid',box('card',el('h2','c','Un seul téléphone'),el('p','mute c','Vous vous le passez à chaque tour.'),list,box('row',less,add),info,btn('Jouer','go',()=>{if(![...list.children].every(need))return;prof.names=L.slice(1);saveProf();startLocal(L.map((x,i)=>({name:clean(x),look:(prof.look+i)%6+10*(i%4)})))}),btn('Retour','small',home)));
 }
 const plan=n=>{const t=thievesFor(n);return `À ${n} : ${t} voleur${t>1?'s':''}, ${n-t} policier${n-t>1?'s':''}, carte ${['','du centre','agrandie','du Grand Besançon'][level(n)]} (${map(level(n)).ids.length} lieux).`};
 function guide(){
@@ -65,8 +67,10 @@ function reset(){seen={V:0,P:0};queue=[];busy=false;aim=null;modal='';phaseSeen=
 function startLocal(ps){reset();mode='local';st={v:4,epoch:1,rev:1,host:prof.pid,stage:'lobby',players:ps.map((p,i)=>player('p'+i,p.name,p.look,p.bot)),fx:[]};begin(st);changed()}
 function create(){reset();mode='net';const room=Array.from({length:5},()=>rnd([...'ABCDEFGHJKMNPQRSTUVWXYZ'])).join('');st={v:4,epoch:1,rev:1,host:prof.pid,stage:'lobby',players:[player(prof.pid,prof.name,prof.look)],fx:[]};link(room);render()}
 function join(room){reset();mode='net';st=null;link(room);render()}
-function link(room){if(!window.mqtt){alert('Pas de connexion internet. Recharge la page.');return home()}sess('traque4',{room});Net.open(room,prof.pid)}
-function quit(){if(mode==='net'){Net.send('p',{pid:prof.pid,bye:true});setTimeout(Net.close,300)}sess('traque4',null);home()}
+function link(room){if(!window.mqtt){alert('Pas de connexion internet.');return goHub()}Net.open(room,prof.pid)}
+function quit(){ // on rapporte le résultat au groupe
+  if(st&&st.stage==='recap'&&st.last&&salon){const top=Math.max(...st.players.map(p=>p.score));sess('resultat',{id:salon.id,win:st.players.filter(p=>p.score===top&&top>0).map(p=>p.id)})}
+  if(mode==='net'){Net.send('p',{pid:prof.pid,bye:true});if(salon){sess('fait',salon.id);sess('salon',null);sess('retour',1);return setTimeout(goHub,250)}setTimeout(Net.close,300)}home()}
 const newer=(a,b)=>!b||a.epoch>b.epoch||(a.epoch===b.epoch&&a.rev>b.rev);
 Net.onState=s=>{
   if(mode!=='net'||!validState(s))return;
@@ -79,7 +83,7 @@ Net.onHello=x=>{
   if(!host()||!st||mode!=='net'||typeof x.pid!=='string'||x.pid.length>12)return;
   const i=st.players.findIndex(p=>p.id===x.pid);
   if(x.bye){if(st.stage==='lobby'&&i>0){st.players.splice(i,1);changed()}return}
-  const name=clean(x.name),look=isInt(x.look,0,5)?x.look:0;if(!name)return;
+  const name=clean(x.name),look=isInt(x.look,0,35)?x.look:0;if(!name)return;
   if(i>=0){const p=st.players[i];if(p.name!==name||p.look!==look){p.name=name;p.look=look;changed()}}
   else if(st.stage==='lobby'&&st.players.length<6){st.players.push(player(x.pid,name,look));snd.turn();changed()}
   if(x.rev!==st.rev)push();
@@ -199,15 +203,7 @@ function render(){
   if(modal==='role')return roleCard();if(modal==='pass')return passCard();if(modal==='recap')return recap();
   game();
 }
-function lobby(){
-  closeSheet();const list=st?st.players:[],n=list.length,mineIn=list.some(p=>p.id===prof.pid);
-  const kids=[el('p','lead',host()?'Donne ce code à tes amis':'Partie'),el('div','code',Net.room)];
-  if(!st||!mineIn)kids.push(box('card c',box('duo',face('V',prof.look,90,{},1)),el('h2','',Net.online?'Recherche de la partie…':'Connexion…'),el('p','mute',st&&n>=6?'La partie est complète (6 joueurs).':'Vérifie le code. Celui qui a créé la partie doit garder le jeu à l\'écran.')));
-  else kids.push(box('card',...list.map((p,i)=>{const x=box('pl',face('V',p.look,48),el('b','',p.name),p.bot?el('span','tag','ordi'):p.id===st.host?el('span','tag','crée la partie'):null);if(p.bot&&host()){const b=btn('Retirer','small',()=>{st.players.splice(i,1);changed()});b.style.width='auto';x.append(b)}return x}),el('p','mute c',n>1?plan(n):'De 2 à 6 joueurs. Plus vous êtes nombreux, plus la carte est grande.')),
-    host()?box('card',btn(n>1?'Lancer la partie':'En attente d\'un joueur…','go',()=>{if(st.players.length>1){begin(st);changed()}}),n<6?btn('Ajouter un ordi','small',()=>{const u=st.players.map(p=>p.name),nme=['Léon','Rose','Max','Zoé','Sam'].find(x=>!u.includes(x));st.players.push(player('bot'+uid(),nme,Math.floor(Math.random()*6),true));changed()}):null):box('card c',el('h2','',nmHost()+' va lancer la partie')));
-  kids.push(el('p','lead net',Net.online?'Connecté':'Connexion au relais…'),btn('Quitter','small',quit));
-  const p=page('veil',...kids);if(host()&&n<2)p.querySelector('.btn.go').disabled=true;
-}
+function lobby(){closeSheet();page('veil mid',box('card c',box('duo',face('V',()=>prof.look,100,{},1),face('P',()=>prof.look,100,{},1)),el('h2','',Net.online?'La Traque commence…':'Connexion…'),el('p','mute','Ton groupe arrive.'),btn('Retour au groupe','small',quit)))}
 const nmHost=()=>(st.players.find(p=>p.id===st.host)||{name:'Quelqu\'un'}).name;
 function roleCard(){
   const v=V(me),many=mode==='local'&&localHumans()>1,mates=st.players.filter((_,i)=>i!==me&&st.r.role[i]===st.r.role[me]).map(p=>p.name),g=(n,t)=>box('goal',el('i','',n),el('span','',t));
@@ -223,7 +219,7 @@ function recap(){
   const title=end?(win.length>1?'Égalité !':nm(win[0])+' gagne !'):free?(all?'Des voleurs ont fui':'Le voleur s\'est enfui'):r.out.includes('pris')?'La police gagne la manche':'Le jour s\'est levé';
   const hero2=end?win.slice(0,3).map(i=>face(r.role[i],st.players[i].look,130,{},1)):r.role.map((x,i)=>i).filter(i=>free?r.out[i]==='libre':!V(i)).slice(0,4).map(i=>face(r.role[i],st.players[i].look,110,{},1));
   page('veil mid',el('p','lead',end?'Fin de la partie':'Manche '+st.round+' sur '+st.rounds),box('card',box('duo',...hero2),el('h1','c',title),...order.map(i=>box('pl',el('b','',nm(i)),el('span','tag '+r.role[i],V(i)?{libre:'enfui',pris:'attrapé',aube:'trop tard'}[r.out[i]]||'voleur':'policier'),r.gain[i]?el('span','mute','+'+r.gain[i]+'k'):null,el('span','gain',money(st.players[i].score)))),end?null:el('p','mute c','À la prochaine manche, les rôles changent.')),
-    btn(end?'Revanche':'Manche suivante','go',()=>doAct({t:'next'})),btn('Quitter','small',quit));
+    btn(end?'Revanche':'Manche suivante','go',()=>doAct({t:'next'})),btn(salon?(end?'Retour au groupe':'Quitter la partie'):'Quitter',end&&salon?'':'small',quit));
   if(end&&recap.k!==roundKey){recap.k=roundKey;snd.win()}
 }
 /* ---- jeu ---- */
@@ -349,4 +345,8 @@ function board(c,s,r,t){
 }
 Promise.all([document.fonts.load('20px Lilita'),document.fonts.load('800 12px Nunito')]).catch(()=>{});
 requestAnimationFrame(draw);
-const back=sess('traque4');if(back&&/^[A-Z]{5}$/.test(back.room)&&prof.name)join(back.room);else home();
+if(salon&&/^[A-Z]{5}[a-z0-9]{1,8}$/.test(salon.room)){
+  if(salon.players&&!sess('lance-'+salon.id)){ // je suis l'hôte : la partie démarre avec tout le groupe
+    sess('lance-'+salon.id,1);reset();mode='net';st={v:4,epoch:1,rev:1,host:prof.pid,stage:'lobby',players:salon.players.map(p=>player(p.id,p.name,p.look,p.bot)),fx:[]};begin(st);link(salon.room);changed();
+  }else join(salon.room);
+}else home();

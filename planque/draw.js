@@ -84,6 +84,7 @@ function city(lv){ // fond : jour tombant ; lumières à part pour la nuit
 
 /* ---- personnages (pieds en 0,0, environ 46 de haut) ---- */
 function hero(c,role,look,t,walk=0,o={}){
+  if(look>9){o={hat:Math.floor(look/10),...o};look%=10} // dans La Traque, la coiffe voyage avec la couleur
   const V=role==='V',col=COL.V[look%6],sw=walk?Math.sin(t*16)*.75:0,bob=walk?Math.abs(Math.sin(t*16))*-2.4:Math.sin(t*2.6)*-.7;
   const ink=COL.ink;c.save();c.lineJoin=c.lineCap='round';
   c.fillStyle='rgba(10,6,30,.4)';c.beginPath();c.ellipse(0,0,12,3.8,0,0,7);c.fill();
