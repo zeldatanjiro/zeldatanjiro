@@ -32,7 +32,7 @@ function home(){
     box('card',el('h2','','Jouer avec tes potes'),prof.room?btn('Retrouver mon groupe '+prof.room,'go',()=>need()&&join(prof.room)):null,btn('Créer un groupe',prof.room?'':'go',()=>need()&&create()),box('row',code,btn('Rejoindre','',()=>{const k=code.value.trim().toUpperCase();if(!need())return;if(/^[A-Z]{5}$/.test(k))join(k);else{code.classList.remove('shake');void code.offsetWidth;code.classList.add('shake')}}))),
     game('Territoires','Guerre de gangs en direct, 3 minutes. Touche pour jouer seul contre l\'ordi.',TH.terr,()=>need()&&soloMenu()),
     game('La Traque','Voleurs contre policiers, la nuit. Touche pour jouer contre l\'ordi ou à plusieurs sur un seul téléphone.',TH.traque,()=>{if(need())location.href='traque/'}),
-    box('card',el('h2','','Bientôt : Braquage'),el('p','mute','Une équipe, un coffre, quatre rôles en même temps.')),el('p','lead mute','Carte d\'après OpenStreetMap'));
+    game('Braquage','Un coup en équipe : la solution est toujours chez un pote. Touche pour t\'entraîner avec deux ordis.',TH.casse,()=>need()&&soloCasse()),el('p','lead mute','Carte d\'après OpenStreetMap'));
   document.querySelector('.lead.mute').style.color='#fff';
 }
 function soloMenu(){page('mid',box('card',el('h2','c','Territoires contre l\'ordi'),...goals('Glisse d\'un de tes quartiers vers un autre pour attaquer.','Tes quartiers recrutent tout seuls. Il faut être plus nombreux pour prendre.','Au bout de 3 minutes, celui qui a le plus de quartiers gagne.'),btn('1 contre 1','go',()=>solo(2)),btn('À 3','',()=>solo(3)),btn('À 4','',()=>solo(4)),btn('Retour','small',home)))}
@@ -43,11 +43,12 @@ function create(){mode='net';st={v:1,ep:1,sq:1,host:prof.pid,stage:'salon',playe
 let joinAt=0;
 function join(r){mode='net';st=null;joinAt=Date.now();link(r)}
 function link(r){if(!window.mqtt){alert('Pas de connexion internet. Recharge la page.');return home()}prof.room=r;saveProf();Net.open(r,prof.pid);render()}
-function quit(){if(mode==='net'){Net.send('p',{pid:prof.pid,bye:1},false,1);setTimeout(Net.close,250)}fxs=[];home()}
+function quit(){C=null;if(mode==='net'){Net.send('p',{pid:prof.pid,bye:1},false,1);setTimeout(Net.close,250)}fxs=[];home()}
 /* réseau */
 const newer=(a,b)=>!b||a.ep>b.ep||a.ep===b.ep&&a.sq>b.sq;
 const r1=x=>Math.round(x*10)/10;
-function push(){st.sq++;sendAt=Date.now()+(st.stage==='jeu'?1100:4000);if(mode!=='net')return;const o={...st};if(o.g)o.g={...o.g,t:Math.round(o.g.t*100)/100,ev:r1(o.g.ev),n:o.g.n.map(r1),gauge:o.g.gauge.map(r1),grp:o.g.grp.map(q=>({...q,d:r1(q.d)})),raid:o.g.raid.map(r=>({n:r.n,t:r1(r.t)})),back:o.g.back.map(r1)};Net.send('s',o,st.stage!=='jeu'||st.sq%4===0)}
+function push(){st.sq++;sendAt=Date.now()+(LIVE()?1100:4000);if(mode!=='net')return;const o={...st};if(o.b)o.b={...o.b,t:Math.round(o.b.t*100)/100,pt:r1(o.b.pt),al:r1(o.b.al)};if(o.g)o.g={...o.g,t:Math.round(o.g.t*100)/100,ev:r1(o.g.ev),n:o.g.n.map(r1),gauge:o.g.gauge.map(r1),grp:o.g.grp.map(q=>({...q,d:r1(q.d)})),raid:o.g.raid.map(r=>({n:r.n,t:r1(r.t)})),back:o.g.back.map(r1)};Net.send('s',o,!LIVE()||st.sq%4===0)}
+const LIVE=()=>st&&(st.stage==='jeu'||st.stage==='casse')
 function replay(){ // remet mes ordres que l'hôte n'a pas encore vus
   if(!st.g||st.stage!=='jeu')return;const now=performance.now(),i=st.players.findIndex(p=>p.id===prof.pid),ok=(st.ack||{})[prof.pid]||0;pend=pend.filter(q=>q.n>ok&&now-q.t<1800);if(i<0||isHost())return;
   for(const q of pend)if(order(st.g,i,q.a)&&q.a.k==='go')st.g.grp[st.g.grp.length-1].d=SPEED*(now-q.t)/1000}
@@ -55,13 +56,13 @@ const beat=()=>Net.send('p',{pid:prof.pid,name:prof.name,look:prof.look,hat:prof
 Net.on={
   state(s){if(mode!=='net'||!valid(s))return;if(st&&s.host===st.host&&s.ep===st.ep)Net.last=Date.now();if(!newer(s,st))return;const was=st&&st.stage,wh=isHost();st=s;Net.last=Date.now();colors(st.players);if(wh&&!isHost())bots=[];replay();if(was!==s.stage||s.stage!=='jeu')render();else hud()},
   hello(x){if(!isHost()||!st)return;let i=st.players.findIndex(p=>p.id===x.pid);
-    if(x.bye){if(i>0&&st.stage!=='jeu'){st.players.splice(i,1);changed()}return}
+    if(x.bye){if(i>0&&!LIVE()){st.players.splice(i,1);changed()}return}
     const name=clean(x.name),look=isInt(x.look,0,5)?x.look:0,hat=isInt(x.hat,0,3)?x.hat:0;if(!name)return;
     if(i>=0){const p=st.players[i];if(p.name!==name||p.look!==look||p.hat!==hat){Object.assign(p,{name,look,hat});changed()}return}
-    if(st.stage==='jeu'){const b=st.players.findIndex(p=>p.bot);if(b>=0){st.players[b]=mk(x.pid,name,look,hat);changed()}return} // un pote en retard remplace un ordi
+    if(LIVE()){const b=st.players.findIndex(p=>p.bot);if(b>=0){st.players[b]=mk(x.pid,name,look,hat);changed()}return} // un pote en retard remplace un ordi
     if(st.players.length>=4){const b=st.players.findIndex(p=>p.bot);if(b<0)return push();st.players.splice(b,1)}
     st.players.push(mk(x.pid,name,look,hat));snd.win();changed()},
-  order(x){if(!isHost()||!st||st.stage!=='jeu')return;const i=st.players.findIndex(p=>p.id===x.pid);if(i>=0&&x.a){if(isInt(x.n,0,1e12))(st.ack=st.ack||{})[x.pid]=x.n;order(st.g,i,x.a);push()}},
+  order(x){if(!isHost()||!LIVE())return;const i=st.players.findIndex(p=>p.id===x.pid);if(st.stage==='casse'){if(i>=0&&ordreB(st.b,i,x.a))push();return}if(i>=0&&x.a){if(isInt(x.n,0,1e12))(st.ack=st.ack||{})[x.pid]=x.n;order(st.g,i,x.a);push()}},
   emote(x){const i=st?st.players.findIndex(p=>p.id===x.pid):-1;if(i>=0&&EMO.includes(x.e))emote(x.e,st.players[i].name)},
   link(){if(mode==='net')render()},hello2(){beat();if(isHost())push()}};
 function changed(){colors(st.players);push();render()}
@@ -87,12 +88,13 @@ setInterval(()=>{const now=Date.now(),gap=now-lastTick;lastTick=now;if(mode!=='n
   if(now%2000<250)beat();
   if(!st){if(Net.online&&now-joinAt>7000)render();return}
   if(isHost()&&now>sendAt)push();
-  if(!isHost()&&Net.online&&now-Net.last>(st.stage==='jeu'?4500:11000)){const k=st.players.filter(p=>!p.bot&&p.id!==st.host&&(p.id===prof.pid||now-(Net.seen[p.id]||0)<6000)).findIndex(p=>p.id===prof.pid);if(k>=0&&now-Net.last>(st.stage==='jeu'?4500:11000)+k*2500){st.host=prof.pid;st.ep++;changed()}}
+  if(!isHost()&&Net.online&&now-Net.last>(LIVE()?4500:11000)){const k=st.players.filter(p=>!p.bot&&p.id!==st.host&&(p.id===prof.pid||now-(Net.seen[p.id]||0)<6000)).findIndex(p=>p.id===prof.pid);if(k>=0&&now-Net.last>(LIVE()?4500:11000)+k*2500){st.host=prof.pid;st.ep++;changed()}}
 },250);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='net'){Net.wake();beat()}});
 /* salon, fin */
 function render(){
   if(!mode)return;
+  if(st&&st.stage==='casse'){me=st.players.findIndex(p=>p.id===prof.pid);if(me<0)return page('mid',box('card c',el('h2','','Braquage en cours'),el('p','','Tu entres au prochain, dans 2 ou 3 minutes.'),btn('Quitter','',quit)));if(screen==='cassefin'){if(st.b.ph==='fin')return;C=null;screen=''}if(screen!=='casse'||!C||!C.root.isConnected)casseUI();return casseHud()}
   if(st&&st.stage==='traque'){if(sess('fait')!==st.ext&&st.players.some(p=>p.id===prof.pid))return goTraque();if(isHost())return backFromTraque();return waitBack()}
   if(!st||st.stage==='salon')return lobby();
   me=st.players.findIndex(p=>p.id===prof.pid);
@@ -108,7 +110,7 @@ function lobby(){
   else{const n=st.players.length,top=Math.max(...st.players.map(p=>p.wins));
     kids.push(box('card',...st.players.map((p,i)=>{const r=box('pl',face(p,52),el('b','',p.name),p.bot?el('span','tag','ordi'):null,p.wins?el('span','tag',(p.wins===top?'★ ':'')+p.wins+(p.wins>1?' victoires':' victoire')):null);if(p.bot&&isHost()){const b=btn('Retirer','small',()=>{st.players.splice(i,1);changed()});b.style.width='auto';r.append(b)}return r}),
       isHost()&&n<4?btn('Ajouter un ordi','small',()=>{addBot();changed()}):null));
-    if(isHost()){if(n<2)kids.push(el('p','lead','Il faut être au moins 2 pour lancer un jeu.'));else kids.push(el('h2','lead','Choisis le jeu'),game('Territoires','Guerre de gangs en direct. 3 minutes, tout le monde joue en même temps.',TH.terr,launch),game('La Traque','Voleurs contre policiers. Butins, leurres et pièges, avec un chrono de 30 secondes.',TH.traque,launchTraque))}else kids.push(el('p','lead',(st.players.find(p=>p.id===st.host)||{name:'L\'hôte'}).name+' choisit le jeu'))}
+    if(isHost()){if(n<2)kids.push(el('p','lead','Il faut être au moins 2 pour lancer un jeu.'));else kids.push(el('h2','lead','Choisis le jeu'),game('Territoires','Guerre de gangs en direct. 3 minutes, tout le monde joue en même temps.',TH.terr,launch),game('La Traque','Voleurs contre policiers. Butins, leurres et pièges, avec un chrono de 30 secondes.',TH.traque,launchTraque),game('Braquage','Tous ensemble. Parlez-vous vite, évitez les gardes, puis partagez… ou trahissez.',TH.casse,()=>choixCible(launchCasse,render)))}else kids.push(el('p','lead',(st.players.find(p=>p.id===st.host)||{name:'L\'hôte'}).name+' choisit le jeu'))}
   kids.push(el('p','lead',Net.online?'':'Connexion au relais…'),btn('Quitter','small',quit));page('',...kids);
 }
 function over(){
@@ -187,9 +189,11 @@ function loop(now){
       if(G.fid!==loop.f){loop.f=G.fid;push()}
       if(G.t>=DUR){st.players[ranking(G)[0]].wins++;st.stage='fin';snd.end();changed()}}
     if(st.stage==='jeu'&&H){effects(G);if(now>hudAt){hudAt=now+150;hud()}}}
+  if(st&&st.stage==='casse'&&st.b&&screen==='casse')casseTick(real,isHost());
   scene(t,now);
 }
 function scene(t,now){
+  if(screen==='casse'&&st&&st.b&&C){if(st.b.ph==='fuite')route2(cx,t,st.b);return}
   const c=cx,B=city(1),[bx,by,bw,bh]=B.b,G=st&&st.g&&screen==='jeu'?st.g:null,F=FIT[1];
   if(H){const top=H.hud.offsetHeight-8,h=Math.max(150,HH-top-H.dock.offsetHeight-4);Z=Math.min(W/(F[2]-14),h/(F[3]-10));OX=W/2-(F[0]+F[2]/2)*Z;OY=top+h/2-(F[1]+F[3]/2)*Z}
   else{Z=Math.max(W/380,HH/600);OX=W/2-(540+Math.sin(t/9)*70)*Z;OY=HH/2-(800+Math.cos(t/11)*60)*Z}
@@ -224,5 +228,6 @@ function scene(t,now){
 }
 Promise.all([document.fonts.load('20px Lilita'),document.fonts.load('800 12px Nunito')]).catch(()=>{});
 requestAnimationFrame(loop);
-if(sess('retour')&&prof.room&&prof.name){sess('retour',null);join(prof.room)}else home();
+addEventListener('load',()=>{
+if(sess('retour')&&prof.room&&prof.name){sess('retour',null);join(prof.room)}else home()});
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
