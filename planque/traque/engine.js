@@ -43,7 +43,7 @@ function newRound(st){
   let start=m.ids.filter(i=>cp.every(x=>m.dist[x][i]>=3)&&!m.exits.includes(i)&&!r.loot.some(o=>o.n===i));
   const s2=shuffle(start);th.forEach((i,j)=>r.pos[i]=s2[j%s2.length]);
   const each=f=>st.players.map((_,i)=>f(i));
-  Object.assign(r,{turn:1,max:TURNS[st.lvl],phase:'V',moved:each(()=>false),used:each(()=>false),steps:each(()=>1),inv:each(i=>({...KIT[r.role[i]==='V'?(n>2&&n!==4?'V3':'V'):n===3?'P3':n===6?'P6':'P']})),carry:each(()=>0),got:each(()=>0),out:each(()=>''),stun:each(()=>0),gain:each(()=>0),
+  Object.assign(r,{turn:1,max:TURNS[st.lvl],phase:'V',moved:each(()=>false),used:each(()=>false),steps:each(()=>1),inv:each(i=>({...KIT[r.role[i]==='V'?(n>2&&n!==4?'V3':'V'):n===3?'P3':n===6?'P6':'P']})),carry:each(()=>0),got:each(()=>0),out:each(()=>''),stun:each(()=>0),choix:each(()=>false),gain:each(()=>0),
     bel:each(i=>r.role[i]==='V'?start:[]),spoof:each(()=>null),smoke:false,traps:[],bars:[],heat:each(()=>-1),ev:'',evs:shuffle(Object.keys(EVENTS)).slice(0,Math.floor(TURNS[st.lvl]/3)),sum:''});
   st.r=r;st.stage='play';st.phaseN=(st.phaseN||0)+1;
 }
@@ -51,8 +51,11 @@ function fx(st,t,o={}){st.fxN=(st.fxN||0)+1;st.fx=[...(st.fx||[]).slice(-39),{id
 const active=(r,i)=>!r.out[i];
 const team=(r,k)=>r.role.map((x,i)=>i).filter(i=>r.role[i]===k&&active(r,i));
 const canPlay=(st,i)=>st.stage==='play'&&st.r.role[i]===st.r.phase&&active(st.r,i)&&!st.r.moved[i];
+const choix=(r,i)=>!!(r.choix&&r.choix[i]); // arrivé sur une sortie : fuir ou rester ?
+const peutFuir=(st,i)=>canPlay(st,i)&&st.r.role[i]==='V'&&st.r.got[i]>=NEED&&map(st.lvl).exits.includes(st.r.pos[i]);
 function moves(st,i){ // lieux où le joueur peut aller maintenant
   const r=st.r,m=map(st.lvl),p=r.pos[i],cops=team(r,'P').map(c=>r.pos[c]);
+  if(choix(r,i))return [];
   let a=m.adj[p];if(r.ev==='tram'&&m.tram.includes(p))a=[...new Set([...a,...m.tram])];
   return a.filter(x=>x!==p&&!r.bars.includes(x)&&!(r.role[i]==='V'&&cops.includes(x)));
 }
@@ -70,14 +73,15 @@ function targets(st,i,k,sub,first){ // lieux possibles pour un objet
   return [];
 }
 function path(m,a,b){const o=[a];while(a!==b){a=m.adj[a].find(x=>m.dist[x][b]===m.dist[a][b]-1);o.push(a)}return o}
-const itemReady=(st,i,k)=>canPlay(st,i)&&!st.r.used[i]&&st.r.inv[i][k]>0&&(k==='moto'||k==='fumee'||(k==='leurre'?!st.r.spoof[i]:targets(st,i,k).length>0));
+const itemReady=(st,i,k)=>canPlay(st,i)&&!choix(st.r,i)&&!st.r.used[i]&&st.r.inv[i][k]>0&&(k==='moto'||k==='fumee'||(k==='leurre'?!st.r.spoof[i]:targets(st,i,k).length>0));
 
 function apply(st,i,a){
   if(!a||i<0)return false;
   if(a.t==='next')return next(st);
   if(!canPlay(st,i))return false;
   const r=st.r,m=map(st.lvl);
-  if(a.t==='stay'){r.moved[i]=true;check(st);return true}
+  if(a.t==='fuir'){if(!peutFuir(st,i))return false;r.choix[i]=false;r.moved[i]=true;r.out[i]='libre';r.gain[i]+=r.carry[i];st.players[i].score+=r.carry[i];fx(st,'fuite',{i,n:r.pos[i],v:r.carry[i]});check(st);return true}
+  if(a.t==='stay'){r.choix[i]=false;r.moved[i]=true;check(st);return true}
   if(a.t==='go'){if(!moves(st,i).includes(a.to))return false;go(st,i,a.to);return true}
   if(a.t!=='item'||!itemReady(st,i,a.k))return false;
   const k=a.k,x=a.a;
@@ -117,7 +121,7 @@ function go(st,i,to,tram){
       if(r.ev==='panne')fx(st,'vol',{i,n:to,v:o.v,quiet:true,to:'V'});
       else{r.seen=r.seen.filter(s=>s.n!==to);r.spoof[i]=null;r.alarm=[...(r.alarm||[]),i];fx(st,'vol',{i,n:to,v:o.v})}
     }
-    if(r.got[i]>=NEED&&m.exits.includes(to)){r.out[i]='libre';r.gain[i]+=r.carry[i];st.players[i].score+=r.carry[i];fx(st,'fuite',{i,n:to,v:r.carry[i]})}
+    if(r.got[i]>=NEED&&m.exits.includes(to)){r.moved[i]=false;r.choix[i]=true}
   }else{
     if(r.steps[i]<=0)r.moved[i]=true;
     team(r,'V').forEach(v=>{
@@ -186,11 +190,12 @@ function next(st){
   newRound(st);return true;
 }
 function begin(st){st.lvl=level(st.players.length);st.rounds=roundsFor(st.players.length);st.round=1;st.last=false;st.players.forEach(p=>p.score=0);newRound(st)}
-function timeout(st){const r=st.r,ph=st.phaseN;team(r,r.phase).forEach(i=>{if(st.phaseN===ph&&!r.moved[i])apply(st,i,{t:'stay'})})}
+function timeout(st){const r=st.r,ph=st.phaseN;team(r,r.phase).forEach(i=>{if(st.phaseN===ph&&!r.moved[i])apply(st,i,{t:choix(r,i)?'fuir':'stay'})})}
 
 /* ---- robots ---- */
 function bot(st,i){
   const r=st.r,m=map(st.lvl),D=m.dist,p=r.pos[i],mv=moves(st,i),J=()=>Math.random();
+  if(peutFuir(st,i))return {t:'fuir'};
   if(r.role[i]==='V'){
     const cops=team(r,'P').map(c=>r.pos[c]),near=x=>Math.min(9,...cops.map(c=>D[c][x])),left=r.max-r.turn;
     const dx=x=>Math.min(...m.exits.map(e=>D[x][e]));

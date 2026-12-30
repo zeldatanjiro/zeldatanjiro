@@ -95,6 +95,7 @@ const push=()=>{st.left=Math.round(deadline-Date.now());Net.send('s',st,true)};
 const beat=()=>Net.send('p',{pid:prof.pid,name:prof.name,look:prof.look,rev:st?st.rev:0});
 function changed(){ // l'hôte vient de modifier la partie
   st.rev++;if(st.phaseN!==hold){hold=st.phaseN;deadline=Date.now()+PHASE_MS+3200+(st.r&&st.r.turn===1&&st.r.phase==='V'?9000:0);botAt=Date.now()+2600+Math.random()*900}
+  if(st.stage==='play'&&st.r.choix.some(Boolean))deadline=Math.max(deadline,Date.now()+10000); // le temps de choisir
   if(mode==='net')push();onState();
 }
 function doAct(a){
@@ -210,7 +211,7 @@ function roleCard(){
   const go=()=>{modal='';if(many){passKey='';}view=snap();render();run()};
   if(many)return page('veil mid',el('p','lead','Manche '+st.round+' sur '+st.rounds),box('card',...st.players.map((p,i)=>box('pl',face(st.r.role[i],p.look,56),el('b','',p.name),el('span','tag '+st.r.role[i],V(i)?'Voleur':'Policier')))),btn('C\'est parti','go',go));
   page('veil mid',el('p','lead','Manche '+st.round+' sur '+st.rounds),box('card',box('duo',face(v?'V':'P',st.players[me].look,130,{},1)),el('h1','c','Tu es '+(v?'voleur':'policier')),mates.length?el('p','c mute','Avec '+mates.join(', ')):null,
-    ...(v?[g(1,'Vole au moins 2 butins.'),g(2,'Fuis par une sortie verte. Plus tu voles, plus tu gagnes… si tu t\'échappes.'),g(3,'La police ne te voit pas. Reste loin d\'elle.')]:[g(1,'Le voleur est caché dans une des zones rouges.'),g(2,'Après ton déplacement, le radar dit s\'il est proche et réduit les zones.'),g(3,'Va sur sa case pour l\'attraper, avant '+st.r.max+' tours.')])),btn('Jouer','go',go));
+    ...(v?[g(1,'Vole au moins 2 butins.'),g(2,'Va à une sortie verte : tu choisis de fuir ou de rester. Plus tu voles, plus tu gagnes… si tu t\'échappes.'),g(3,'La police ne te voit pas. Reste loin d\'elle.')]:[g(1,'Le voleur est caché dans une des zones rouges.'),g(2,'Après ton déplacement, le radar dit s\'il est proche et réduit les zones.'),g(3,'Va sur sa case pour l\'attraper, avant '+st.r.max+' tours.')])),btn('Jouer','go',go));
 }
 function passCard(){page('veil mid',el('p','lead','Passe le téléphone à'),el('h1','logo',nm(me)),box('duo',face(st.r.role[me],st.players[me].look,150,{},1)),el('p','lead',V(me)?'Tu es voleur. Les autres ne regardent pas !':'Tu es policier.'),btn('C\'est moi','go',()=>{modal='';toks={};bag.want=bag.now=bagOf();view=snap();feed()}))}
 function recap(){
@@ -235,10 +236,13 @@ function game(){
   else if(aim){
     const L=aim.k==='leurre'?LURES[aim.sub]:null;
     kids.push(ask(aim.first!=null?'Où va ton double ?':L?L[2]:ITEMS[aim.k][3],aim.first!=null?'Départ : '+place(aim.first)+'. 4 lieux de distance maximum.':L?L[1]:ITEMS[aim.k][1]),btn('Annuler','small',()=>{aim=null;render()}));
+  }else if(my&&v&&choix(r,me)){
+    kids.push(ask('Tu es à la sortie !','Tu portes '+money(r.carry[me])+'. Si tu restes, tu pourras fuir à ton prochain tour.'),btn('S\'enfuir avec '+money(r.carry[me]),'go',()=>doAct({t:'fuir'})),btn('Rester pour voler plus','',()=>doAct({t:'stay'})));
   }else if(my){
     const near=r.got[me]>=NEED,b=r.bel[me];
-    if(v)kids.push(ask(r.bars.length&&!moves(st,me).length?'Tu es bloqué ici':near?'Fuis par une sortie verte !':r.got[me]?'Vole encore 1 butin':'Vole 2 butins',(near?'Tu portes '+r.carry[me]+' 000 €. ':'')+(r.spoof[me]?'Ton leurre trompe la police.':b.length===1?'Attention, la police sait où tu étais.':b.length<=4?'La police hésite entre '+b.length+' lieux.':'La police est perdue.')));
+    if(v)kids.push(ask(r.bars.length&&!moves(st,me).length?'Tu es bloqué ici':near?peutFuir(st,me)?'Tu peux fuir d\'ici':'Fuis par une sortie verte !':r.got[me]?'Vole encore 1 butin':'Vole 2 butins',(near?'Tu portes '+r.carry[me]+' 000 €. ':'')+(r.spoof[me]?'Ton leurre trompe la police.':b.length===1?'Attention, la police sait où tu étais.':b.length<=4?'La police hésite entre '+b.length+' lieux.':'La police est perdue.')));
     else{const z=new Set(team(r,'V').flatMap(i=>r.bel[i])).size;kids.push(ask(r.steps[me]>1?'Avance de '+r.steps[me]+' lieux':r.used[me]&&r.steps[me]===1&&r.pos[me]!==view?.r.pos[me]?'Encore 1 lieu':'Avance d\'un lieu',team(r,'V').length>1?'Les 2 voleurs sont cachés dans les zones rouges et violettes.':z===1?'Le voleur est sans doute dans la zone rouge !':'Le voleur est dans une des '+z+' zones rouges.'))}
+    if(v&&peutFuir(st,me))kids.push(btn('S\'enfuir avec '+money(r.carry[me]),'go',()=>doAct({t:'fuir'})));
     kids.push(box('items',...(v?['tram','leurre','piege','fumee']:['moto','barrage','drone']).filter(k=>k in r.inv[me]).map(itemBtn),itemStay()));
   }else{
     const out=r.out[me],who=st.players.filter((_,i)=>r.role[i]===now&&!r.out[i]&&!r.moved[i]).map(p=>p.name);

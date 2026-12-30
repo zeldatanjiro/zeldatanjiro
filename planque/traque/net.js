@@ -1,7 +1,7 @@
 // Liaison entre téléphones. L'hôte calcule la partie ; si l'hôte disparaît, un autre téléphone prend le relais.
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const Net={clis:[],room:'',pid:'',online:false,lastHost:0,seen:{},ids:new Set(),onState(){},onAction(){},onHello(){},onEmote(){},onLink(){}};
-const T=x=>'laplanque-mb/traque/'+Net.room+'/'+x;
+const T=x=>'laplanque-mb/traque2/'+Net.room+'/'+x;
 Net.send=(k,o,retain=false)=>{const m=JSON.stringify(o);Net.clis.forEach(c=>c.connected&&c.publish(T(k),m,{qos:1,retain}))};
 Net.open=(room,pid)=>{
   Net.close();Net.room=room;Net.pid=pid;Net.lastHost=Date.now();
@@ -29,6 +29,6 @@ function validState(s){ // les données viennent d'un relais public : on vérifi
     if(!Array.isArray(s.players)||s.players.length<1||s.players.length>6||!s.players.every(p=>typeof p.id==='string'&&typeof p.name==='string'&&p.name.length<=12&&isInt(p.look,0,35)&&isInt(p.score,0)))return false;
     if(s.stage==='lobby')return true;
     const r=s.r,n=s.players.length,m=map(s.lvl),ok=x=>m.ids.includes(x),arr=(a,f)=>Array.isArray(a)&&a.length===n&&a.every(f);
-    return !!m&&isInt(s.phaseN,1)&&isInt(r.turn,1,20)&&isInt(r.max,1,20)&&['V','P'].includes(r.phase)&&arr(r.role,x=>x==='V'||x==='P')&&arr(r.pos,ok)&&arr(r.bel,a=>Array.isArray(a)&&a.every(ok))&&arr(r.heat,x=>isInt(x,-1,3))&&arr(r.moved,x=>typeof x==='boolean')&&arr(r.steps,x=>isInt(x,-1,5))&&arr(r.carry,x=>isInt(x,0))&&arr(r.got,x=>isInt(x,0))&&arr(r.gain,x=>isInt(x,0))&&arr(r.out,x=>['','libre','pris','aube'].includes(x))&&arr(r.inv,x=>x&&Object.values(x).every(v=>isInt(v,0,9)))&&arr(r.spoof,x=>!x||Array.isArray(x.p)&&x.p.every(ok)&&isInt(x.k,0,9))&&[r.loot,r.seen].every(a=>Array.isArray(a)&&a.every(o=>ok(o.n)&&isInt(o.v,0,99)))&&r.bars.every(ok)&&r.traps.every(ok)&&(r.ev===''||r.ev in EVENTS)&&Array.isArray(s.fx)&&s.fx.every(f=>isInt(f.id,0)&&['n','a','b'].every(k=>f[k]===undefined||f[k]===null||ok(f[k]))&&['i','v'].every(k=>f[k]===undefined||isInt(f[k],0,99)));
+    return !!m&&isInt(s.phaseN,1)&&isInt(r.turn,1,20)&&isInt(r.max,1,20)&&['V','P'].includes(r.phase)&&arr(r.role,x=>x==='V'||x==='P')&&arr(r.pos,ok)&&arr(r.bel,a=>Array.isArray(a)&&a.every(ok))&&arr(r.heat,x=>isInt(x,-1,3))&&arr(r.moved,x=>typeof x==='boolean')&&arr(r.choix,x=>typeof x==='boolean')&&arr(r.steps,x=>isInt(x,-1,5))&&arr(r.carry,x=>isInt(x,0))&&arr(r.got,x=>isInt(x,0))&&arr(r.gain,x=>isInt(x,0))&&arr(r.out,x=>['','libre','pris','aube'].includes(x))&&arr(r.inv,x=>x&&Object.values(x).every(v=>isInt(v,0,9)))&&arr(r.spoof,x=>!x||Array.isArray(x.p)&&x.p.every(ok)&&isInt(x.k,0,9))&&[r.loot,r.seen].every(a=>Array.isArray(a)&&a.every(o=>ok(o.n)&&isInt(o.v,0,99)))&&r.bars.every(ok)&&r.traps.every(ok)&&(r.ev===''||r.ev in EVENTS)&&Array.isArray(s.fx)&&s.fx.every(f=>isInt(f.id,0)&&['n','a','b'].every(k=>f[k]===undefined||f[k]===null||ok(f[k]))&&['i','v'].every(k=>f[k]===undefined||isInt(f[k],0,99)));
   }catch(e){return false}
 }
