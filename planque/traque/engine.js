@@ -167,7 +167,8 @@ function endTurn(st){
   team(r,'V').forEach(v=>{const s=r.spoof[v];if(s&&++s.k>=s.p.length){r.spoof[v]=null;r.lost=[...(r.lost||[]),v]}});
   r.smoke=false;
   if(r.ev==='panne')r.seen=r.seen.filter(o=>r.loot.some(l=>l.n===o.n));
-  if(r.turn>=r.max){team(r,'V').forEach(v=>r.out[v]='aube');r.role.forEach((x,c)=>{if(x==='P'){r.gain[c]+=3;st.players[c].score+=3}});fx(st,'aube');return finish(st)}
+  if(r.turn>=r.max){ // butin annulé : ni les voleurs ni les policiers ne le gagnent
+    team(r,'V').forEach(v=>r.out[v]='aube');fx(st,'aube');return finish(st)}
   r.turn++;r.phase='V';st.phaseN++;r.ev='';
   (r.lost||[]).forEach(v=>{r.bel[v]=m.ids.filter(x=>!cops.some(c=>r.pos[c]===x))});r.lost=[]; // leurre fini : la police repart de zéro
   r.role.forEach((x,i)=>{r.moved[i]=false;r.used[i]=false;r.steps[i]=1});
