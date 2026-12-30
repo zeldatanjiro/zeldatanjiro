@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Traque</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="La Traque est un jeu à deux de chasseur et fugitif sur une grille de ville, au tour par tour. Le fugitif se cache, le chasseur le suit grâce à des indices de distance. On joue sur deux téléphones ou en se passant un seul.">
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#10131a;color:#eef0f5;font:16px/1.4 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+main{max-width:440px;margin:auto;padding:14px 12px 40px}
+h1{margin:4px 0;font-size:26px}p{margin:8px 0;color:#aab1c0}
+button{font:600 16px system-ui;border:0;border-radius:12px;padding:12px 14px;background:#2a3040;color:#eef0f5;touch-action:manipulation}
+button.go{background:#f2b134;color:#181200}button.on{outline:3px solid #f2b134}button:disabled{opacity:.35}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.row button{flex:1}
+#grid{display:grid;grid-template-columns:18px repeat(7,1fr);gap:4px;margin:10px 0;text-align:center}
+#grid span{font-size:12px;color:#7d8598;align-self:center}
+#grid button{aspect-ratio:1;padding:0;font-size:22px;border-radius:8px}
+#grid button.wall{background:#05070b}#grid button.can{box-shadow:inset 0 0 0 3px #46c2a3}
+.info{background:#1a1f2b;border-radius:12px;padding:10px 12px;margin:10px 0}
+</style></head><body><main id="app"><h1>La Traque</h1><p>Chargement…</p></main>
+<script src="mqtt.min.js"></script>
+<script>
+const N=7,TURNS=12,WALLS=[8,12,17,31,36,40],app=document.getElementById('app');
+const xy=i=>[i%N,Math.floor(i/N)],dist=(a,b)=>Math.abs(xy(a)[0]-xy(b)[0])+Math.abs(xy(a)[1]-xy(b)[1]);
+const name=i=>'ABCDEFG'[i%N]+(Math.floor(i/N)+1);
+let mode=null,me=0,S=null,clis=[],room='',online=false,arm=null,err='',shown='',reset=false;
+
+function newRound(round,fugi,scores){
+  const f=[0,6,42,48][Math.floor(Math.random()*4)];
+  return {round,fugi,scores,phase:'flee',turn:1,f,h:24,bar:[],metro:2,decoy:1,drone:2,barr:2,steps:2,lie:false,trace:null,note:'',log:[]};
+}
+const fresh=()=>newRound(1,1,[0,0]);
+const free=c=>!WALLS.includes(c)&&!S.bar.includes(c);
+const near=c=>[...Array(N*N).keys()].filter(d=>dist(c,d)===1&&free(d));
+const fleeMoves=()=>arm==='metro'?[...Array(N*N).keys()].filter(d=>d!==S.f&&d!==S.h&&free(d)&&dist(S.f,d)<=3):near(S.f).filter(d=>d!==S.h);
+
+function save(){
+  render();
+  if(mode==='net'){S.rev=(S.rev||0)+1;S.at=Date.now();send()}
+}
+function endRound(caught){
+  const pts=caught?S.turn-1:TURNS+3;
+  S.scores=[...S.scores];S.scores[S.fugi-1]+=pts;
+  S.phase=S.round===1?'end':'over';
+  S.note=(caught?'Attrapé au tour '+S.turn:'Le fugitif s\'est échappé !')+' : +'+pts+' points pour le joueur '+S.fugi+'.';
+}
+function tap(c){
+  if(S.phase==='flee'){
+    if(!fleeMoves().includes(c))return;
+    if(arm==='metro')S.metro--;
+    S.f=c;arm=null;S.phase='hunt';S.steps=2;S.note='';
+  } else if(S.phase==='hunt'){
+    if(arm==='bar'){
+      if(!free(c)||c===S.h)return;
+      if(dist(S.h,c)>2)return;
+      S.bar=[...S.bar,c];S.barr--;
+      arm=null;
+    } else {
+      if(S.steps<1||!near(S.h).includes(c))return;
+      S.h=c;S.steps--;
+      if(c===S.f)endRound(true);
+    }
+  }
+  save();
+}
+function endHunt(){
+  let d=dist(S.h,S.f),said=d;
+  if(S.lie){said=d>2?d-2:d+2;S.lie=false}
+  S.log=[{t:S.turn,p:name(S.h),d:said},...S.log];
+  arm=null;S.note='';
+  if(S.turn>=TURNS){endRound(false);return save()}
+  S.trace=(S.turn%4===0)?S.f:null;
+  S.turn++;S.phase='flee';
+  if(!near(S.f).filter(x=>x!==S.h).length&&!S.metro){S.phase='hunt';S.steps=2}
+  save();
+}
+function drone(){
+  const [x,y]=xy(S.f);
+  S.drone--;S.note='🛰 Drone : le fugitif est '+(y<4?'au nord':'au sud')+(x<4?'-ouest':'-est')+'.';
+  save();
+}
+
+function el(tag,text,fn,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(fn)e.onclick=fn;if(cls)e.className=cls;return e}
+function row(...b){const r=el('div',null,null,'row');r.append(...b);return r}
+function btn(text,fn,cls,off){const b=el('button',text,fn,cls);b.disabled=!!off;return b}
+
+const topic=()=>'latraque-mb/v1/'+room;
+function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+function send(){store('traque-'+room,S);clis.forEach(pub)}
+const newer=(a,b)=>!b||a.rev>b.rev||(a.rev===b.rev&&a.at>b.at);
+const valid=x=>x&&Number.isInteger(x.rev)&&Array.isArray(x.bar)&&Array.isArray(x.log)&&Array.isArray(x.scores)&&['flee','hunt','end','over'].includes(x.phase)&&[x.f,x.h,x.turn,x.metro,x.decoy,x.drone,x.barr,x.steps,x.round,x.fugi].every(Number.isInteger);
+function quit(){disconnect();online=false;mode=null;try{sessionStorage.removeItem('traque')}catch(e){}render()}
+function start(m,player,code){
+  mode=m;me=player;err='';shown='';
+  if(m==='local'){S=fresh();return render()}
+  if(!window.mqtt){mode=null;alert('Pas de connexion internet. Recharge la page.');return}
+  room=code;try{sessionStorage.setItem('traque',room+'-'+me)}catch(e){}
+  S=store('traque-'+room);
+  if(!S&&me===1){S=fresh();S.rev=1;S.at=Date.now()}
+  connect();
+  render();
+}
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const pub=c=>{if(c.connected&&S)c.publish(topic(),JSON.stringify(S),{qos:1,retain:true})};
+const hello=c=>{if(c.connected)c.publish(topic()+'/hello','1')};
+function refresh(){online=clis.some(c=>c.connected);err=online?'':'Aucun relais joignable pour le moment.';if(mode)render()}
+function connect(){
+  disconnect();
+  clis=BROKERS.map(url=>{
+    const c=mqtt.connect(url,{reconnectPeriod:2000,connectTimeout:8000});
+    c.on('connect',()=>{c.subscribe([topic(),topic()+'/hello'],{qos:1},()=>{if(S)pub(c);else hello(c)});refresh()});
+    c.on('close',()=>{if(clis.includes(c))refresh()});
+    c.on('error',()=>{});
+    c.on('message',(t,p)=>{
+      if(t!==topic()){if(t===topic()+'/hello')clis.forEach(pub);return}
+      let x;try{x=JSON.parse(p)}catch(e){return}
+      if(!valid(x))return;
+      if(newer(x,S)){S=x;arm=null;store('traque-'+room,S);clis.forEach(k=>{if(k!==c)pub(k)});render()}
+      else if(newer(S,x))pub(c);
+    });
+    return c;
+  });
+}
+function disconnect(){const old=clis;clis=[];old.forEach(c=>c.end(true))}
+setInterval(()=>{if(mode!=='net')return;if(!S)clis.forEach(hello)},2500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='net'){if(clis.some(c=>c.connected))clis.forEach(c=>{if(c.connected){c.subscribe(topic(),{qos:1});hello(c)}});else connect()}});
+function home(){
+  const input=el('input');input.placeholder='CODE';input.maxLength=5;input.autocapitalize='characters';
+  input.style.cssText='flex:1;min-width:0;font:600 20px system-ui;text-align:center;border-radius:12px;border:0;padding:12px';
+  const create=()=>start('net',1,Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random()*23)]).join(''));
+  const join=()=>{const c=input.value.trim().toUpperCase();if(/^[A-Z]{5}$/.test(c))start('net',2,c)};
+  app.replaceChildren(el('h1','🕵️ La Traque'),
+    el('p','Le fugitif se cache pendant 12 tours, le chasseur le traque avec des indices. Puis on échange les rôles.'),
+    el('h3','Deux téléphones'),
+    row(btn('Créer une partie',create,'go')),el('p','Ou rejoins avec le code de ton pote :'),row(input,btn('Rejoindre',join)),
+    el('h3','Un seul téléphone'),row(btn('On se le passe',()=>start('local',0))),
+    el('h3','Règles'),
+    el('p','Fugitif 🥷 : 1 case par tour. 2 tickets de métro 🚇 (3 cases, traverse les murs) et 1 leurre 🎭 qui fausse le prochain indice de 2.'),
+    el('p','Chasseur 👮 : jusqu\'à 2 cases, puis apprend sa distance (en cases, sans diagonale, murs ignorés). 2 barricades 🚧 (à 2 cases max) et 2 drones 🛰 qui donnent le quart de ville.'),
+    el('p','Aux tours 4 et 8, le fugitif laisse une trace 👣. Attraper = marcher sur sa case. Points du fugitif : tours survécus, 15 s\'il s\'échappe.'));
+}
+function render(){
+  if(!mode)return home();
+  if(!S)return app.replaceChildren(el('h1','La Traque'),el('p',err||(online?'Connecté. En attente de la partie '+room+'… Garde ce jeu ouvert sur les deux téléphones.':'Connexion aux relais…')),row(btn('Accueil',quit)));
+  const turnP=S.phase==='flee'?S.fugi:3-S.fugi;
+  const playing=S.phase==='flee'||S.phase==='hunt';
+  const key=S.round+S.phase+S.turn;
+  if(mode==='local'&&playing&&shown!==key){
+    return app.replaceChildren(el('h1','Passe le téléphone'),
+      el('p','Au joueur '+turnP+' ('+(S.phase==='flee'?'fugitif 🥷':'chasseur 👮')+'). L\'autre ne regarde pas !'),
+      row(btn('C\'est moi',()=>{shown=key;render()},'go')));
+  }
+  const viewer=mode==='local'?turnP:me, isF=viewer===S.fugi, mine=playing&&viewer===turnP;
+  if(!mine)arm=null;
+  const out=[el('h1',(isF?'🥷 Fugitif':'👮 Chasseur')+' · tour '+S.turn+'/'+TURNS),
+    el('p','Manche '+S.round+'/2 · Score J1 '+S.scores[0]+' – J2 '+S.scores[1]+(mode==='net'?' · tu es J'+me:''))];
+  const status=!playing?S.note:!mine?'⏳ Au joueur '+turnP+' de jouer ('+(S.phase==='flee'?'fugitif':'chasseur')+').':isF?'Choisis une case entourée.':arm==='bar'?'Touche une case à 2 pas max.':'Avance ('+S.steps+' pas restants) puis termine.';
+  if(mode==='net')out.push(el('div',(online?'🟢':'🔴 reconnexion…')+' Code de la partie : '+room,null,'info'));
+  out.push(el('div',status,null,'info'));
+  if(S.note&&playing&&!isF)out.push(el('div',S.note,null,'info'));
+  const last=S.log[0];
+  if(last)out.push(el('div','📡 Indice : à '+last.d+' case(s) de '+last.p+' (tour '+last.t+')'+(isF&&S.phase==='flee'?' — vu par le chasseur':''),null,'info'));
+  const g=el('div');g.id='grid';g.append(el('span',''));
+  for(const l of 'ABCDEFG')g.append(el('span',l));
+  const can=!mine?[]:S.phase==='flee'?fleeMoves():arm==='bar'?[...Array(N*N).keys()].filter(c=>free(c)&&c!==S.h&&dist(S.h,c)<=2):S.steps?near(S.h):[];
+  for(let c=0;c<N*N;c++){
+    if(c%N===0)g.append(el('span',c/N+1));
+    const showF=isF||!playing;
+    let t=c===S.h?'👮':showF&&c===S.f?'🥷':S.bar.includes(c)?'🚧':!showF&&c===S.trace?'👣':'';
+    g.append(el('button',t,mine?()=>tap(c):null,(WALLS.includes(c)?'wall ':'')+(can.includes(c)?'can':'')));
+  }
+  out.push(g);
+  if(mine&&isF)out.push(row(
+    btn('🚇 Métro ('+S.metro+')',()=>{arm=arm?null:'metro';render()},arm?'on':'',!S.metro),
+    btn('🎭 Leurre ('+S.decoy+')',()=>{S.decoy--;S.lie=true;save()},S.lie?'on':'',!S.decoy||S.lie)));
+  if(mine&&!isF)out.push(row(
+    btn('🚧 ('+S.barr+')',()=>{arm=arm?null:'bar';render()},arm?'on':'',!S.barr),
+    btn('🛰 ('+S.drone+')',drone,'',!S.drone),
+    btn('Terminer ➜',endHunt,'go')));
+  if(S.phase==='end')out.push(row(btn('Manche 2 : on échange les rôles',()=>{const r=S.rev;S=newRound(2,3-S.fugi,S.scores);S.rev=r;shown='';save()},'go')));
+  if(S.phase==='over'){const [a,b]=S.scores;out.push(el('div',a===b?'Égalité ! 🤝':'🏆 Le joueur '+(a>b?1:2)+' gagne !',null,'info'))}
+  if(S.log.length>1)out.push(el('p','Anciens indices : '+S.log.slice(1).map(x=>'T'+x.t+' '+x.p+'→'+x.d).join(' · ')));
+  if(err)out.push(el('div',err,null,'info'));
+  out.push(row(btn(reset?'Confirmer : tout effacer':'Nouvelle partie',()=>{if(!reset){reset=true;return render()}reset=false;shown='';const r=S.rev;S=fresh();S.rev=r;save()}),
+    btn('Accueil',quit)));
+  app.replaceChildren(...out);
+}
+let h=null;try{h=(sessionStorage.getItem('traque')||'').match(/^([A-Z]{5})-([12])$/)}catch(e){}
+if(h)start('net',+h[2],h[1]);else home();
+</script></body></html>
